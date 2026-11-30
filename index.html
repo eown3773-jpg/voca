@@ -182,14 +182,14 @@
       </button>
       <button onclick="judgeCard(true)" class="py-4 rounded-2xl bg-rose-500 active:bg-rose-600 text-white font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20 transition">
         <i class="ph-bold ph-check text-lg"></i>
-        <span>완벽 인출</span>
-      </button>
-    </div>
-
-    <div id="controls-mastered" class="hidden">
-      <button onclick="unmasterCurrentCard()" class="w-full py-4 rounded-2xl bg-neutral-900 border border-amber-500/40 active:bg-amber-950/50 text-amber-300 font-bold text-sm flex items-center justify-center gap-2 transition">
+    <div id="controls-mastered" class="hidden grid grid-cols-2 gap-3">
+      <button onclick="unmasterCurrentCard()" class="py-4 rounded-2xl bg-neutral-900 border border-amber-500/40 active:bg-amber-950/50 text-amber-300 font-bold text-sm flex items-center justify-center gap-1.5 transition">
         <i class="ph-bold ph-arrow-counter-clockwise text-base"></i>
-        <span>까먹었음 ➔ 미암기 덱으로 다시 복귀시키기</span>
+        <span>까먹음 (복귀)</span>
+      </button>
+      <button onclick="nextMasteredCard()" class="py-4 rounded-2xl bg-emerald-500 active:bg-emerald-600 text-neutral-950 font-black text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 transition">
+        <span>기억남 (다음)</span>
+        <i class="ph-bold ph-arrow-right text-base"></i>
       </button>
     </div>
   </footer>
@@ -525,6 +525,8 @@
     let srsData = {}; // { [id]: { stage: 1~5, lastAt: timestamp } }
     let touchStartX = 0;
     let touchEndX = 0;
+    let touchStartY = 0;
+    let touchEndY = 0;
 
     // === 망각곡선 도래 여부 판별 ===
     function isCardDue(id) {
@@ -609,10 +611,9 @@
       } catch (e) {}
       return null;
     }
-
-    function encodeState(s, m, r) {
+    function encodeState(s, m, r, t = Date.now()) {
       try {
-        return btoa(encodeURIComponent(JSON.stringify({ s, m, r })));
+        return btoa(encodeURIComponent(JSON.stringify({ s, m, r, t })));
       } catch (e) {
         return '';
       }
@@ -622,13 +623,13 @@
       try {
         const obj = JSON.parse(decodeURIComponent(atob(str)));
         if (obj && typeof obj.s === 'object' && typeof obj.m === 'object') {
-          return { s: obj.s, m: obj.m, r: obj.r || {} };
+          return { s: obj.s, m: obj.m, r: obj.r || {}, t: obj.t || 0 };
         }
       } catch (e) {}
       return null;
     }
 
-    function syncUrlHash(s, m, r) {
+    function syncUrlHash(s, m, r, t) {
       try {
         const hasData = Object.keys(s).length > 0 || Object.keys(m).length > 0 || Object.keys(r).length > 0;
         if (!hasData) {
@@ -637,7 +638,7 @@
           }
           return;
         }
-        const encoded = encodeState(s, m, r);
+        const encoded = encodeState(s, m, r, t);
         if (encoded) {
           history.replaceState(null, '', '#save=' + encoded);
         }
@@ -645,30 +646,24 @@
     }
 
     async function saveState() {
-      const payload = { s: streaks, m: mistakes, r: srsData, t: Date.now() };
+      const now = Date.now();
+      const payload = { s: streaks, m: mistakes, r: srsData, t: now };
       try {
         localStorage.setItem('vflash_streaks', JSON.stringify(streaks));
         localStorage.setItem('vflash_mistakes', JSON.stringify(mistakes));
         localStorage.setItem('vflash_srs', JSON.stringify(srsData));
+        localStorage.setItem('vflash_updated_at', String(now));
       } catch (e) {}
       saveToIDB(payload);
       saveToCacheAPI(payload);
-      syncUrlHash(streaks, mistakes, srsData);
+      syncUrlHash(streaks, mistakes, srsData, now);
       updateCounts();
     }
 
     async function loadAllStorages() {
+      let fromHash = null;
       if (window.location.hash.startsWith('#save=')) {
-        const hashStr = window.location.hash.slice(6);
-        const fromHash = decodeState(hashStr);
-        if (fromHash && (Object.keys(fromHash.s).length > 0 || Object.keys(fromHash.m).length > 0)) {
-          streaks = fromHash.s;
-          mistakes = fromHash.m;
-          srsData = fromHash.r || {};
-          migrateLegacyMastered();
-          await saveState();
-          return;
-        }
+        fromHash = decodeState(window.location.hash.slice(6));
       }
 
       const idbData = await loadFromIDB();
@@ -676,26 +671,33 @@
       let lsStreaks = {};
       let lsMistakes = {};
       let lsSrs = {};
+      let lsTime = 0;
       try {
         lsStreaks = JSON.parse(localStorage.getItem('vflash_streaks') || '{}');
         lsMistakes = JSON.parse(localStorage.getItem('vflash_mistakes') || '{}');
         lsSrs = JSON.parse(localStorage.getItem('vflash_srs') || '{}');
+        lsTime = Number(localStorage.getItem('vflash_updated_at') || '0');
       } catch (e) {}
 
       const candidates = [
         idbData,
         cacheData,
-        { s: lsStreaks, m: lsMistakes, r: lsSrs, t: 0 }
+        fromHash,
+        { s: lsStreaks, m: lsMistakes, r: lsSrs, t: lsTime }
       ].filter(Boolean);
 
-      let best = { s: {}, m: {}, r: {} };
-      let maxScore = -1;
+      let best = { s: {}, m: {}, r: {}, t: 0 };
+      let bestTime = -1;
+      let bestScore = -1;
 
       for (const c of candidates) {
         const score = Object.keys(c.s || {}).length + Object.keys(c.m || {}).length + Object.keys(c.r || {}).length;
-        if (score > maxScore) {
-          maxScore = score;
-          best = { s: c.s || {}, m: c.m || {}, r: c.r || {} };
+        const time = c.t || 0;
+        // 데이터가 존재하는 저장소 중 가장 최근에 저장된 기록(t)을 우선 채택 (시간 동일 시 기록량 우선)
+        if (score > 0 && (time > bestTime || (time === bestTime && score > bestScore))) {
+          bestTime = time;
+          bestScore = score;
+          best = { s: c.s || {}, m: c.m || {}, r: c.r || {}, t: time };
         }
       }
 
@@ -704,7 +706,7 @@
       srsData = best.r;
       migrateLegacyMastered();
 
-      if (maxScore > 0) {
+      if (bestScore > 0) {
         await saveState();
       }
     }
@@ -763,7 +765,11 @@
 
     async function restoreBackupCode() {
       const raw = document.getElementById('backup-code-box').value.trim();
-      const decoded = raw ? decodeState(raw) : { s: {}, m: {}, r: {} };
+      if (!raw) {
+        showToast("복구할 백업 코드를 입력해 주세요");
+        return;
+      }
+      const decoded = decodeState(raw);
       if (decoded) {
         streaks = decoded.s;
         mistakes = decoded.m;
@@ -772,7 +778,7 @@
         await saveState();
         applyFilter();
         closeBackupModal();
-        showToast(raw ? "학습 기록이 복구되었습니다!" : "학습 기록이 초기화되었습니다.");
+        showToast("학습 기록이 복구되었습니다!");
       } else {
         showToast("복구 실패: 코드를 다시 확인해 주세요");
       }
@@ -958,6 +964,7 @@
       const ctrlFront = document.getElementById('controls-front');
       const ctrlBack = document.getElementById('controls-back');
       const ctrlMastered = document.getElementById('controls-mastered');
+      const footerHint = document.getElementById('card-footer-hint');
 
       if (isFlipped) {
         front.classList.add('hidden');
@@ -966,9 +973,11 @@
         if (statusMode === 'MASTERED') {
           ctrlBack.classList.add('hidden');
           ctrlMastered.classList.remove('hidden');
+          footerHint.innerText = "좌로 밀면 미암기 복귀 · 우로 밀면 다음 카드";
         } else {
           ctrlBack.classList.remove('hidden');
           ctrlMastered.classList.add('hidden');
+          footerHint.innerText = "좌로 밀면 모름 · 우로 밀면 완벽 인출";
         }
       } else {
         front.classList.remove('hidden');
@@ -976,6 +985,7 @@
         ctrlFront.classList.remove('hidden');
         ctrlBack.classList.add('hidden');
         ctrlMastered.classList.add('hidden');
+        footerHint.innerText = "머릿속으로 답을 먼저 떠올린 뒤 탭하세요";
       }
     }
 
@@ -1047,8 +1057,15 @@
       showToast("[미암기] 및 [오답] 덱으로 복귀시켰습니다");
     }
 
+    function nextMasteredCard() {
+      if (activeDeck.length === 0) return;
+      currentIdx = (currentIdx + 1) % activeDeck.length;
+      renderCard();
+    }
+
     function speakWord() {
       if (activeDeck.length === 0) return;
+      window.speechSynthesis.cancel();
       const clean = activeDeck[currentIdx].word.split('vs')[0].replace(/\(.*\)/g, '').trim();
       const uttr = new SpeechSynthesisUtterance(clean);
       uttr.lang = 'en-US';
@@ -1071,22 +1088,31 @@
       const card = document.getElementById('flashcard');
       card.addEventListener('touchstart', e => {
         touchStartX = e.changedTouches[0].screenX;
+        touchStartY = e.changedTouches[0].screenY;
       }, { passive: true });
 
       card.addEventListener('touchend', e => {
         touchEndX = e.changedTouches[0].screenX;
+        touchEndY = e.changedTouches[0].screenY;
         handleSwipe();
       }, { passive: true });
     }
 
     function handleSwipe() {
-      const diff = touchEndX - touchStartX;
-      if (Math.abs(diff) < 50) return;
+      const diffX = touchEndX - touchStartX;
+      const diffY = touchEndY - touchStartY;
+      // 세로 스크롤 중 오작동 방지 (가로 이동이 세로 이동보다 1.5배 이상 클 때만 스와이프 인식)
+      if (Math.abs(diffX) < 50 || Math.abs(diffX) < Math.abs(diffY) * 1.5) return;
       if (!isFlipped) {
         flipCard();
         return;
       }
-      if (diff < 0) {
+      if (statusMode === 'MASTERED') {
+        if (diffX < 0) unmasterCurrentCard();
+        else nextMasteredCard();
+        return;
+      }
+      if (diffX < 0) {
         judgeCard(false);
       } else {
         judgeCard(true);
@@ -1097,11 +1123,18 @@
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
         if (!isFlipped) flipCard();
+        else if (statusMode === 'MASTERED') nextMasteredCard();
         else judgeCard(true);
       } else if (e.key === '1' || e.key === 'ArrowLeft') {
-        if (isFlipped) judgeCard(false);
+        if (isFlipped) {
+          if (statusMode === 'MASTERED') unmasterCurrentCard();
+          else judgeCard(false);
+        }
       } else if (e.key === '2' || e.key === 'ArrowRight') {
-        if (isFlipped) judgeCard(true);
+        if (isFlipped) {
+          if (statusMode === 'MASTERED') nextMasteredCard();
+          else judgeCard(true);
+        }
       }
     });
 
