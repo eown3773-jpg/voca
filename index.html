@@ -104,7 +104,7 @@
         <div class="flex items-center gap-2">
           <span id="card-srs-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400">신규</span>
           <span id="card-id" class="text-xs font-mono text-neutral-500">No.206</span>
-          <span id="card-streak" class="text-xs font-mono font-bold text-neutral-400">0/2</span>
+          <span id="card-streak" class="text-xs font-mono font-bold text-rose-400"></span>
           <button onclick="event.stopPropagation(); speakWord();" class="p-1.5 -mr-1.5 text-neutral-400 hover:text-white transition">
             <i class="ph-bold ph-speaker-high text-base"></i>
           </button>
@@ -182,6 +182,10 @@
       </button>
       <button onclick="judgeCard(true)" class="py-4 rounded-2xl bg-rose-500 active:bg-rose-600 text-white font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20 transition">
         <i class="ph-bold ph-check text-lg"></i>
+        <span>완벽 인출</span>
+      </button>
+    </div>
+
     <div id="controls-mastered" class="hidden grid grid-cols-2 gap-3">
       <button onclick="unmasterCurrentCard()" class="py-4 rounded-2xl bg-neutral-900 border border-amber-500/40 active:bg-amber-950/50 text-amber-300 font-bold text-sm flex items-center justify-center gap-1.5 transition">
         <i class="ph-bold ph-arrow-counter-clockwise text-base"></i>
@@ -711,11 +715,11 @@
       }
     }
 
-    // 기존에 이미 완료(streak >= 2)했던 단어들에도 자동으로 Stage 1 타임스탬프 부여
+    // 기존에 이미 완료(streak >= 1)했던 단어들에도 자동으로 Stage 1 타임스탬프 부여
     function migrateLegacyMastered() {
       const now = Date.now();
       for (const id of Object.keys(streaks)) {
-        if ((streaks[id] || 0) >= 2 && !srsData[id]) {
+        if ((streaks[id] || 0) >= 1 && !srsData[id]) {
           srsData[id] = { stage: 1, lastAt: now };
         }
       }
@@ -851,11 +855,11 @@
       if (statusMode === 'DUE') {
         filtered = baseList.filter(item => isCardDue(item.id));
       } else if (statusMode === 'ACTIVE') {
-        filtered = baseList.filter(item => (streaks[item.id] || 0) < 2);
+        filtered = baseList.filter(item => (streaks[item.id] || 0) < 1);
       } else if (statusMode === 'MISTAKE') {
-        filtered = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 2);
+        filtered = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 1);
       } else if (statusMode === 'MASTERED') {
-        filtered = baseList.filter(item => (streaks[item.id] || 0) >= 2 && !isCardDue(item.id));
+        filtered = baseList.filter(item => (streaks[item.id] || 0) >= 1 && !isCardDue(item.id));
       }
 
       activeDeck = shuffleArray(filtered);
@@ -870,9 +874,9 @@
         : VOCAB_DB.filter(item => item.ch === currentFilter);
 
       const dueCnt = baseList.filter(item => isCardDue(item.id)).length;
-      const activeCnt = baseList.filter(item => (streaks[item.id] || 0) < 2).length;
-      const mistakeCnt = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 2).length;
-      const masteredCnt = baseList.filter(item => (streaks[item.id] || 0) >= 2 && !isCardDue(item.id)).length;
+      const activeCnt = baseList.filter(item => (streaks[item.id] || 0) < 1).length;
+      const mistakeCnt = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 1).length;
+      const masteredCnt = baseList.filter(item => (streaks[item.id] || 0) >= 1 && !isCardDue(item.id)).length;
 
       document.getElementById('due-count').innerText = dueCnt;
       document.getElementById('active-count').innerText = activeCnt;
@@ -908,7 +912,7 @@
           document.getElementById('empty-desc').innerText = "현재 챕터에 오답으로 기록된 단어가 없습니다.";
         } else {
           document.getElementById('empty-title').innerText = "아직 완료된 단어가 없습니다";
-          document.getElementById('empty-desc').innerText = "[미암기] 탭에서 2회 연속 완벽 인출하면 이곳으로 자동 분류됩니다.";
+          document.getElementById('empty-desc').innerText = "[미암기] 탭에서 완벽 인출을 누르면 이곳으로 자동 분류됩니다.";
         }
         return;
       }
@@ -920,14 +924,14 @@
       }
 
       const item = activeDeck[currentIdx];
-      const st = streaks[item.id] || 0;
+      const mis = mistakes[item.id] || 0;
       const srsText = getSrsLabel(item.id);
       const srsBadge = document.getElementById('card-srs-badge');
 
       srsBadge.innerText = srsText;
       if (isCardDue(item.id)) {
         srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300";
-      } else if ((streaks[item.id] || 0) >= 2) {
+      } else if ((streaks[item.id] || 0) >= 1) {
         srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300";
       } else {
         srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400";
@@ -936,7 +940,7 @@
       document.getElementById('progress-text').innerText = `${currentIdx + 1} / ${activeDeck.length}`;
       document.getElementById('card-chapter-badge').innerText = CHAPTER_LABELS[item.ch] || item.ch;
       document.getElementById('card-id').innerText = `No.${item.id}`;
-      document.getElementById('card-streak').innerText = `${st}/2`;
+      document.getElementById('card-streak').innerText = mis > 0 ? `오답 ${mis}` : '';
 
       document.getElementById('front-word').innerText = item.word;
       document.getElementById('front-mission').innerText = item.mission;
@@ -975,9 +979,12 @@
           ctrlMastered.classList.remove('hidden');
           footerHint.innerText = "좌로 밀면 미암기 복귀 · 우로 밀면 다음 카드";
         } else {
-          ctrlBack.classList.remove('hidden');
-          ctrlMastered.classList.add('hidden');
-          footerHint.innerText = "좌로 밀면 모름 · 우로 밀면 완벽 인출";
+          // 일반 [미암기] / [오답] 모드에서 완벽 인출 시 즉시 완료 처리 & 1일 뒤 복습 예약
+          streaks[item.id] = 1;
+          mistakes[item.id] = 0;
+          srsData[item.id] = { stage: 1, lastAt: Date.now() };
+          activeDeck.splice(currentIdx, 1);
+          showToast("암기 완료! 24시간(1일) 뒤 [복습] 탭에 자동 등장합니다");
         }
       } else {
         front.classList.remove('hidden');
