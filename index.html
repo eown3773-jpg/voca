@@ -37,7 +37,7 @@
       <div class="flex items-center gap-1.5">
         <span class="w-2 h-2 rounded-full bg-emerald-500" title="4중 자동 영구 저장 활성화됨"></span>
         <span class="text-xs font-black tracking-wider text-neutral-300">V-FLASH</span>
-        <span id="progress-text" class="text-xs font-mono text-neutral-500 ml-0.5">1 / 238</span>
+        <span id="progress-text" class="text-xs font-mono text-neutral-500 ml-0.5">1 / 20</span>
       </div>
 
       <div class="flex items-center gap-1">
@@ -68,11 +68,14 @@
 
     <!-- CHAPTER THEME TABS -->
     <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 text-xs">
-      <button onclick="setFilter('CH6')" id="tab-CH6" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-100 text-neutral-950 transition">
-        Ch.6 초기본 확장 ★
+      <button onclick="setFilter('CH7')" id="tab-CH7" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-100 text-neutral-950 transition">
+        Ch.7 이걸 외워? ★
       </button>
       <button onclick="setFilter('ALL')" id="tab-ALL" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
         전체
+      </button>
+      <button onclick="setFilter('CH6')" id="tab-CH6" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
+        Ch.6 초기본 확장
       </button>
       <button onclick="setFilter('CH1')" id="tab-CH1" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
         Ch.1 혼동어 대조
@@ -99,11 +102,11 @@
       <!-- CARD TOP: CHAPTER THEME BADGE & SRS STAGE -->
       <div class="flex items-center justify-between">
         <span id="card-chapter-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400">
-          Ch.6 초기본 본질·확장
+          Ch.7 이걸 외워?
         </span>
         <div class="flex items-center gap-2">
-          <span id="card-srs-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400">신규</span>
-          <span id="card-id" class="text-xs font-mono text-neutral-500">No.206</span>
+          <span id="card-srs-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400">미암기</span>
+          <span id="card-id" class="text-xs font-mono text-neutral-500">No.267</span>
           <span id="card-streak" class="text-xs font-mono font-bold text-rose-400"></span>
           <button onclick="event.stopPropagation(); speakWord();" class="p-1.5 -mr-1.5 text-neutral-400 hover:text-white transition">
             <i class="ph-bold ph-speaker-high text-base"></i>
@@ -114,12 +117,12 @@
       <!-- FRONT FACE: THEME-SPECIFIC ACTIVE MISSION -->
       <div id="face-front" class="my-auto text-center px-1 card-enter">
         <h2 id="front-word" class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-snug mb-5">
-          school
+          seal
         </h2>
         
         <div class="inline-block bg-neutral-950/90 border border-neutral-800 rounded-2xl px-4 py-3 max-w-full">
           <p id="front-mission" class="text-sm font-bold text-amber-300 leading-relaxed">
-            '학교' 말고 철학·생물 지문에서의 확장 뜻 2가지를 대시오
+            '봉인하다' 외에 평가원 기출 속뜻 2가지(명사·동사)를 대시오
           </p>
         </div>
       </div>
@@ -138,9 +141,9 @@
       <!-- BACK FACE: ANSWER & CORE LOGIC -->
       <div id="face-back" class="my-auto hidden card-enter space-y-4 overflow-y-auto scrollbar-none py-1">
         <div>
-          <div id="back-word" class="text-sm font-bold text-neutral-400 mb-1">school</div>
+          <div id="back-word" class="text-sm font-bold text-neutral-400 mb-1">seal</div>
           <div id="back-core" class="text-xl sm:text-2xl font-black text-rose-400 leading-snug">
-            1) (사상·철학의) 학파  2) (물고기·돌고래의) 떼, 무리
+            1) [명] 바다표범, 물개  2) [동] 확정하다, 결정하다
           </div>
         </div>
 
@@ -149,11 +152,11 @@
         <div class="space-y-3 text-sm">
           <div>
             <span id="back-basic-label" class="text-[11px] font-bold text-neutral-500 block mb-0.5">기본 뜻 · 출발점</span>
-            <p id="back-basic" class="text-neutral-200 font-semibold">학교 (무언가를 함께 배우고 모이는 집단 이미지)</p>
+            <p id="back-basic" class="text-neutral-200 font-semibold">봉인하다, 봉인·인장</p>
           </div>
           <div>
             <span id="back-note-label" class="text-[11px] font-bold text-neutral-500 block mb-0.5">출제 포인트 · 손필기 핵심</span>
-            <p id="back-note" class="text-neutral-300 leading-relaxed whitespace-pre-line">• school of thought: 특정 사상·학파 (I belong to no school)</p>
+            <p id="back-note" class="text-neutral-300 leading-relaxed whitespace-pre-line">• We seal our own doom (우리는 우리 자신의 파멸을 확정한다)</p>
           </div>
         </div>
       </div>
@@ -498,7 +501,63 @@
       { id: "263", ch: "CH6", word: "ground", mission: "'땅·지면'에서 확장된 동사 ground의 뜻과 명사 '근거' 이미지를 대시오", core: "v. ~에 근거를 두다, 기반을 두다 (grounds = 근거, 이유)", basic: "건물이 흔들리지 않도록 단단한 땅바닥(ground) 위에 기초를 세우는 이미지", note: "• firmly grounded in scientific fact (과학적 사실에 확고히 근거를 둔)" },
       { id: "264", ch: "CH6", word: "define / defining", mission: "'정의하다'에서 확장된 형용사 defining의 평가원 핵심 뜻을 대시오", core: "결정적인, 가장 중요한, 본질을 규정하는 (= crucial, decisive)", basic: "그 대상의 정체성을 딱 규정지어 주는 가장 핵심적인 순간·특징 이미지", note: "• defining feature (본질적 특징) / defining moments (결정적인 순간들)" },
       { id: "265", ch: "CH6", word: "tell (tell A apart / tell A from B)", mission: "'말하다·알리다' 말고 독해 킬러 확장 뜻 2가지를 대시오", core: "1) 구별하다, 식별하다 (tell them apart)  2) 알다, 판단하다", basic: "말로 정확히 짚어낼 수 있을 만큼 차이를 분별해 내는 이미지", note: "• our brains can't tell them apart (우리 뇌는 그것들을 분간할 수 없다)" },
-      { id: "266", ch: "CH6", word: "arm / arms", mission: "'팔' 말고 동사 arm과 복수 명사 arms의 확장 뜻을 대시오", core: "1) [동] 무장시키다, 갖추게 하다 (armed with)  2) [명] 무기 (arms race: 군비 경쟁)", basic: "맨손이 아니라 손(팔)에 강력한 도구나 무기를 쥐여주는 이미지", note: "• armed with all the facts (모든 사실로 무장된) / an arms race (무기 경쟁)" }
+      { id: "266", ch: "CH6", word: "arm / arms", mission: "'팔' 말고 동사 arm과 복수 명사 arms의 확장 뜻을 대시오", core: "1) [동] 무장시키다, 갖추게 하다 (armed with)  2) [명] 무기 (arms race: 군비 경쟁)", basic: "맨손이 아니라 손(팔)에 강력한 도구나 무기를 쥐여주는 이미지", note: "• armed with all the facts (모든 사실로 무장된) / an arms race (무기 경쟁)" },
+
+      // === CH.07 이걸 외워? (267~286) ===
+      { id: "267", ch: "CH7", word: "seal", mission: "'봉인하다' 외에 평가원 기출 속뜻 2가지(명사·동사)를 대시오", core: "1) [명] 바다표범, 물개  2) [동] 확정하다, 결정하다", basic: "봉인하다, 봉인·인장 (평가원은 유독 바다표범을 좋아함)", note: "• We seal our own doom (우리는 우리 자신의 파멸을 확정한다)" },
+      { id: "268", ch: "CH7", word: "anecdote", mission: "지문에서 'anecdotal evidence'가 뜰 때의 핵심 뜻을 대시오", core: "일화, 개인적 이야기 (과학적 통계가 아닌 '단순한 일화적 증거')", basic: "단순 암기 필수 어휘 (mere anecdote = 단순한 일화에 불과함)", note: "• 과학적 실험 데이터(empirical data)와 대조되는 개인 경험담" },
+      { id: "269", ch: "CH7", word: "shiver", mission: "추위나 두려움 상황에서 쓰이는 동사/명사 뜻을 대시오", core: "(추위·두려움 등으로) 몸을 떨다 / [명] 떨림", basic: "단순 암기 (stand outside shivering: 밖에서 떨며 서 있다)", note: "• 호주 원주민 추위 적응 기출 지문 등 빈출" },
+      { id: "270", ch: "CH7", word: "better off (vs well off)", mission: "비교급 관용구 'better off'의 방향성(+)과 유사 표현을 대시오", core: "형편이 더 나은, 더 잘사는, 더 행복한 (+) (well off: 부유한)", basic: "pay off (보상을 주다)와 형태 구별 필수", note: "• Would one not then be better off without it? (그게 없는 편이 더 낫지 않을까?)" },
+      { id: "271", ch: "CH7", word: "payoff", mission: "동사 pay off에서 파생된 명사 payoff의 뜻을 대시오", core: "보상, 이점, 이득, 성과 (= reward, benefit)", basic: "행동이나 투자의 결과로 돌아오는 실질적 보상", note: "• short-term payoff (단기적 이득) / learning payoff (배움으로 얻는 이득)" },
+      { id: "272", ch: "CH7", word: "layperson (laypeople)", mission: "각주 없이 출제되기 시작한 이 명사의 뜻과 반의어를 대시오", core: "비전문가, 문외한 (↔ expert, specialist)", basic: "전문적인 훈련이나 자격이 없는 일반인 (복수형: laypeople / laypersons)", note: "• critics and laypeople alike (비평가와 비전문가 모두 똑같이)" },
+      { id: "273", ch: "CH7", word: "comfort zone", mission: "독해에서 'comfort zone'이 지니는 상징적 이미지(= autopilot)를 대시오", core: "안락 구역 = 변화·혁신 없이 가만히 안주해도 편한 곳 (= autopilot)", basic: "안전하고 통제 가능하다고 느끼는 영역 (성장을 위해 벗어나야 할 곳)", note: "• get out of our comfort zone (성장하려면 안락한 지역에서 벗어나야 한다)" },
+      { id: "274", ch: "CH7", word: "the last thing", mission: "'마지막 것'이 아니라 독해에서 반드시 의역해야 할 부정 강조 뜻을 대시오", core: "가장 원하지 않는 것, 결코 ~하고 싶지 않은 것 (강한 부정!)", basic: "우선순위 맨 꼴찌 ➔ 절대 하기 싫은 것", note: "• The last thing I wanted was to upset you (널 화나게 하는 건 내가 절대 원치 않았던 것)" },
+      { id: "275", ch: "CH7", word: "analogy / analog", mission: "analogy의 뜻과 'analog ↔ digital' 코어 이미지를 대시오", core: "analogy: 비유, 유추, 유사점 / analog: 유사한 (정확히 똑같진 않음!)", basic: "digital(정확한 수치) ↔ analog(비슷하게 본뜬 유사성)", note: "• draw an analogy between A and B (A와 B 사이의 유사점을 끌어내다)" },
+      { id: "276", ch: "CH7", word: "natural selection", mission: "찰스 다윈 진화론 핵심 개념인 'natural selection'의 독해 코드를 대시오", core: "자연선택 (= 적자생존, 환경에 가장 잘 적응한 개체가 살아남아 유전)", basic: "타고난·선천적(inherited) 형질이 생존과 번식을 통해 선택되는 과정", note: "• 평가원 생물·심리 지문에서 '인간 본능이 타고난 이유'를 설명할 때 1순위 등장" },
+      { id: "277", ch: "CH7", word: "hardwire", mission: "'회로를 고정시키다'에서 확장된 생물·심리 지문 속 상징 뜻을 대시오", core: "타고난, 내재된, 유전적으로 고정된 (= genetically preprogrammed, innate)", basic: "컴퓨터에 영구히 박혀 바꿀 수 없는 회로처럼 '타고 태어남'", note: "• hardwired into our biology (우리의 생물학적 본성에 타고나 고정되어 있다)" },
+      { id: "278", ch: "CH7", word: "ratio (ratio of A to B)", mission: "수치 지문에서 'ratio of A to B'의 분수 도식을 정확히 대시오", core: "B에 대한 A의 비율 = A / B (분자 A, 분모 B)", basic: "두 수량 사이의 상대적 비·비율", note: "• ratio of brain size to body size (몸 크기에 대한 뇌 크기의 비율 = 뇌/몸)" },
+      { id: "279", ch: "CH7", word: "diabetes", mission: "평가원 의학·건강 지문에 유독 자주 등장하는 이 질병 명사를 대시오", core: "당뇨병", basic: "단순 암기 필수 의학 어휘 (Type II diabetes: 제2형 당뇨병)", note: "• obesity(비만), heart disease(심장병)와 함께 건강 지문 3대장" },
+      { id: "280", ch: "CH7", word: "patent", mission: "copyright(저작권)와 함께 지재권 지문에 빈출되는 patent의 뜻을 대시오", core: "1) [명] 특허(증)  2) [동] 특허를 획득하다  3) [형] 특허의", basic: "발명품에 대한 독점적 권리 (intellectual property rights: 지적 재산권)", note: "• patent protection (특허 보호) / a patent was granted (특허권이 부여되었다)" },
+      { id: "281", ch: "CH7", word: "manifest / manifestation", mission: "manifest의 뜻과 'A is a manifestation of B'의 인과 방향을 대시오", core: "나타내다, 명백한 / A is a manifestation of B: A는 B의 징후·발현 (B ➔ A)", basic: "속에 있던 원인 B가 겉으로 뚜렷한 증상·현상 A로 드러나 보임", note: "• physical form is a manifestation of nonphysical self (내면 B ➔ 신체 형태 A)" },
+      { id: "282", ch: "CH7", word: "incompatible", mission: "부정접두사 in-이 붙은 incompatible의 뜻과 대표 연어를 대시오", core: "양립할 수 없는, 서로 맞지 않는 (mutually incompatible: 서로 양립 불가한)", basic: "compatible(양립 가능한, 호환되는)의 반의어", note: "• incompatible goals (서로 양립할 수 없는 목표들)" },
+      { id: "283", ch: "CH7", word: "indispensable (vs dispensable)", mission: "dispense 어근에서 나온 indispensable과 dispensable의 뜻을 대시오", core: "indispensable: 없어서는 안 될, 필수적인 (= essential) ↔ dispensable: 없어도 되는", basic: "dispense with(~없이 지내다) ➔ in-(불가능) = 절대 없으면 안 되는!", note: "• an indispensable part of our lives (우리 삶에 없어서는 안 되는 부분)" },
+      { id: "284", ch: "CH7", word: "outdated", mission: "기술·정보·제도 지문에 빈출되는 outdated의 뜻을 대시오", core: "구식이 된, 시대에 뒤떨어진 (= obsolete, old-fashioned)", basic: "날짜(date)가 지나 바깥(out)으로 밀려난 이미지", note: "• information could become outdated in a matter of moments (순식간에 구식이 되다)" },
+      { id: "285", ch: "CH7", word: "perplex / perplexed", mission: "perplex의 뜻과 바로 치환할 수 있는 쉬운 동의어를 대시오", core: "당혹하게 하다, 혼란스럽게 하다 (= confuse) / perplexed: 당황한", basic: "이해가 안 되거나 어려워서 머릿속이 엉켜 혼란스러운 상태", note: "• Perplexed, she looked at the ceiling (당황한 채 그녀는 천장을 보았다)" },
+      { id: "286", ch: "CH7", word: "persevere (vs preserve)", mission: "철자 착시어 preserve와 구별하여 persevere의 정확한 뜻을 대시오", core: "persevere: 끝까지 참다, 인내하다, 포기하지 않고 계속하다 (≠ preserve: 보존하다)", basic: "perseverance: 인내심, 끈기 (keep trying and do not give up)", note: "• preserve(보존하다)와 철자 착시 현상 1순위 주의!" },
+      { id: "287", ch: "CH7", word: "double-edged sword", mission: "'양날의 검'이 독해 지문에서 나타내는 방향성(+/-)과 동의어를 대시오", core: "(+) 장점과 (-) 단점이 공존하는 양면적인 것 (= mixed, two-edged sword)", basic: "양쪽 날이 모두 날카로워 득이 되기도 하고 해가 되기도 하는 이미지", note: "• Minimum wage is a double-edged sword (최저 임금제는 장단점을 모두 갖고 있다)" },
+      { id: "288", ch: "CH7", word: "authenticate / authentic", mission: "권위·진품 어근에서 나온 authenticate, authentic, authenticity의 뜻을 대시오", core: "authenticate: 진짜임을 증명하다 / authentic: 진짜의, 진품의 / authenticity: 진짜임", basic: "가짜가 아닌 원조·진품임을 권위 있게 입증하는 이미지", note: "• The letter has been authenticated by handwriting experts (필체 전문가가 진짜임을 밝힘)" },
+      { id: "289", ch: "CH7", word: "tyrant / tyranny", mission: "정치·철학 지문에 빈출되는 tyrant와 추상명사 tyranny의 방향성(-)을 대시오", core: "tyrant: 폭군, 독재자 / tyranny: 압제, 폭압, 횡포, 전제 정치 (-)", basic: "권력을 독점해 남을 억압하는 강압적 지배 (-)", note: "• the tyranny of defining other people (다른 사람을 마음대로 규정하려는 횡포)" },
+      { id: "290", ch: "CH7", word: "milestone", mission: "'이정표'의 추상적 뜻과 'A is the milestone of B'의 관계를 대시오", core: "역사·발달상의 중요한 사건·순간 (A is the milestone of B ➔ A를 통해 B를 알 수 있음)", basic: "길가에 세워진 거리 표시 돌(이정표)처럼 결정적 단계를 보여주는 사건", note: "• motor accomplishments are milestones of development (운동 성취는 발달의 중요한 이정표)" },
+      { id: "291", ch: "CH7", word: "cornerstone", mission: "'주춧돌·초석'이 소재 A와 B 사이에서 만드는 인과 화살표 방향을 대시오", core: "A is the cornerstone for/of B: A가 B의 근간·초석이 되다 (A ➔ B 인과관계!)", basic: "건물 모퉁이를 지탱하는 가장 핵심적인 기초 돌(초석)", note: "• Knowledge: A Cornerstone for Cognitive Activities (지식 A ➔ 인지 활동 B의 초석)" },
+      { id: "292", ch: "CH7", word: "peasant", mission: "역사·사회·경제 지문에 단골로 등장하는 계층 명사 peasant의 뜻을 대시오", core: "소작농, 소농, 소작인, 농부", basic: "단순 암기 필수 어휘 (craftsmen: 기술자들과 대조되어 빈출)", note: "• an isolated village of peasants (고립된 소작농 마을)" },
+      { id: "293", ch: "CH7", word: "quest", mission: "명사·동사 quest의 정확한 뜻과 대표 전치사 결합을 대시오", core: "[명] 탐구, 탐색, 추구 / [동] 탐구하다, 탐색하다 (quest for ~: ~에 대한 추구)", basic: "목표나 진리를 찾아 떠나는 긴 여정과 탐색", note: "• the quest for knowledge (지식 탐구) / in the quest for energy security (에너지 안보 추구)" },
+      { id: "294", ch: "CH7", word: "fluctuate / fluctuation", mission: "과학·경제 그래프 지문 필수 어휘 fluctuate와 명사 fluctuation의 뜻을 대시오", core: "fluctuate: 오르내리다, 불규칙하게 변동하다 / fluctuation: 변동, 동요", basic: "파도처럼 위아래로 불규칙하게 크게 출렁이는 이미지", note: "• fluctuate dramatically across years (여러 해에 걸쳐 극적으로 변동하다)" },
+      { id: "295", ch: "CH7", word: "indigenous", mission: "외래종·이주민과 대립하는 핵심 형용사 indigenous의 뜻을 대시오", core: "토착의, 원산의, 현지의 (외부에서 들어온 게 아니라 원래 그 땅에 살던)", basic: "indigenous people (원주민, 토착민) / indigenous to A (A가 원산지인)", note: "• Blueberries are indigenous to America (블루베리는 아메리카의 토착종이다)" },
+      { id: "296", ch: "CH7", word: "symmetry / asymmetry", mission: "예술·생물 지문 단골 대립쌍 symmetry와 asymmetry의 뜻을 대시오", core: "symmetry: 대칭, 균형 ↔ asymmetry: 비대칭, 불균형", basic: "접두사 a-(부정)가 붙어 정반대 뜻인 '비대칭·불균형'이 됨", note: "• This asymmetry translates into ~ (이러한 불균형은 ~로 해석된다)" },
+      { id: "297", ch: "CH7", word: "coverage", mission: "동사 cover('다루다')에서 확장된 명사 coverage의 평가원 핵심 뜻을 대시오", core: "1) (언론·뉴스의) 보도, 방송, 취재  2) 적용 범위", basic: "어떤 사건을 TV·신문에서 비중 있게 '다루는' 이미지에서 언론 보도로 확장", note: "• major news coverage (주요 뉴스 보도) / Media coverage of sports (스포츠 미디어 보도)" },
+      { id: "298", ch: "CH7", word: "self-contained", mission: "'자기가 포함된'으로 오독 금지! self-contained의 실제 뜻과 동의어를 대시오", core: "자족적인, 자립하는, 외부와 분리되어 독립적인 (= independent)", basic: "외부의 도움이나 자원 없이 자기 스스로 완결되어 분리된 상태", note: "• self-contained from surrounding nature (주변 자연으로부터 분리된·독립적인)" },
+      { id: "299", ch: "CH7", word: "lest", mission: "접속사 lest의 뜻과 문장 속 논리 기능('in order to의 부정형')을 대시오", core: "~하지 않도록, ~할까 봐 (= for fear that, in order not to)", basic: "부정적 결과가 벌어지는 것을 막기 위한 목적·감정의 원인 접속사", note: "• Stable patterns are necessary lest we live in chaos (혼란 속에 살지 않기 위해)" },
+      { id: "300", ch: "CH7", word: "conventional wisdom", mission: "독해 지문에 'conventional wisdom'이 뜰 때의 뜻과 글의 전개 패턴을 대시오", core: "일반 통념, 속된 지혜 (➔ 많은 글에서 뒤집히지만, 속단은 금물!)", basic: "대중이 오랫동안 널리 믿어왔으나 면밀히 따져보면 의심스러운 믿음", note: "• challenged conventional wisdom (사회적 통념에 이의를 제기했다)" },
+      { id: "301", ch: "CH7", word: "pitfall", mission: "정책·알고리즘 지문에 빈출되는 명사 pitfall의 뜻을 대시오", core: "(눈에 잘 안 띄는) 위험, 곤란, 함정", basic: "길바닥에 파놓아 빠지기 쉬운 구덩이(pit) 함정 이미지", note: "• escape the pitfalls of degenerative politics (퇴행적 정치의 함정을 피하다)" },
+      { id: "302", ch: "CH7", word: "aggravate", mission: "부정적 상황을 더 나쁘게 만드는 동사 aggravate의 뜻과 동의어를 대시오", core: "악화시키다, 가중시키다 (= compound, worsen)", basic: "이미 안 좋은 문제나 증상을 더 무겁고 심각하게 만드는 마이너스(-) 동사", note: "• Pollution can aggravate asthma (공해가 천식을 악화시킬 수 있다)" },
+      { id: "303", ch: "CH7", word: "unaided eye", mission: "과학 지문에 출제되는 표현 'unaided eye'의 뜻을 대시오", core: "육안 (현미경·망원경 등 도구의 도움을 받지 않은 맨눈)", basic: "aid(도움)를 받지 않은(un-) 순수한 눈", note: "• too minute for the unaided eye to perceive (육안으로 지각하기에 너무 미세한)" },
+      { id: "304", ch: "CH7", word: "naked eye", mission: "'벌거벗은 눈'으로 직역 금지! 'naked eye'의 정확한 뜻을 대시오", core: "육안 (= unaided eye, 장비의 도움 없는 맨눈)", basic: "망원경이나 현미경 같은 기구를 끼지 않은 그대로의 눈", note: "• invisible to the naked eye (육안에는 보이지 않는)" },
+      { id: "305", ch: "CH7", word: "fortify", mission: "'요새화하다'에서 확장된 동사 fortify의 핵심 뜻과 동의어를 대시오", core: "1) 요새화하다 (fortress: 요새)  2) 강화하다, 튼튼하게 하다 (= strengthen)", basic: "외부 세력이 침입할 수 없게 성벽을 쌓아 단단히 강화하는 이미지", note: "• fortified by self-justifying thoughts (자기 합리적인 생각으로 강화되다)" },
+      { id: "306", ch: "CH7", word: "lag (time lag / jet lag)", mission: "동사·명사 lag의 뜻과 시험 단골 합성어 2가지를 대시오", core: "[동] 뒤처지다, 늦어지다 / [명] 지연, 시간적 격차 (time lag: 시간 지연 / jet lag: 시차증)", basic: "두 사건 사이 혹은 속도가 따라가지 못해 생기는 시간적 간극", note: "• lags in some sustainability indicators (일부 지속 가능성 지표에서 뒤처져 있다)" },
+      { id: "307", ch: "CH7", word: "cutting-edge", mission: "기술·연구 지문 단골 어휘 cutting-edge의 뜻과 영영 의미를 대시오", core: "최첨단, 최첨단의, 가장 앞선 (= the most advanced)", basic: "칼날의 맨 앞부분(edge)처럼 해당 분야에서 가장 선두에 서 있는 이미지", note: "• cutting-edge knowledge / topic (최첨단 지식 / 최신 연구 주제)" },
+      { id: "308", ch: "CH7", word: "natural enemy", mission: "'자연적인 적'으로 직역 금지! 생태계 지문 속 'natural enemy'의 뜻을 대시오", core: "천적 (자연 생태계에서 특정 종을 잡아먹는 포식자)", basic: "해충이나 특정 동물의 개체 수를 자연적으로 억제하는 포식 관계", note: "• establishment of natural enemies (천적의 성공적인 정착)" },
+      { id: "309", ch: "CH7", word: "zero-sum game (vs positive / negative-sum)", mission: "게임 이론 3총사(zero-sum, negative-sum, positive-sum)의 차이를 대시오", core: "zero-sum: 한쪽 이득 = 다른 쪽 손실 (합 0) / negative-sum: 모두 손실(-) / positive-sum: 협력해 모두 이익(+)", basic: "경쟁(출혈·제로섬) vs 상호협력(포지티브섬) 경제·사회 지문 핵심 코드", note: "• win only at the expense of others (남을 희생해야만 이기는 제로섬 게임)" },
+      { id: "310", ch: "CH7", word: "polarize / polarity / polarization", mission: "polarize와 파생 명사 2개의 뜻 및 지문 속 상징 뉘앙스(-)를 대시오", core: "polarize: 양극화되다 / polarity: 양극성 / polarization: 양극화 (부정적 '분열' 상징!)", basic: "북극(polar)과 남극처럼 양쪽 극단으로 갈라져 대립·분열하는 이미지", note: "• polarization of wealth (부의 양극화) / tend to be polarized (양극화되는 경향)" },
+      { id: "311", ch: "CH7", word: "built-in", mission: "'붙박이의'에서 확장된 추상 지문 속 built-in의 평가원 핵심 뜻을 대시오", core: "타고난, 선천적으로 내재된 (= innate, inborn, inbuilt)", basic: "처음 만들 때부터 이미 내부에 설치되어 떼어낼 수 없는 이미지", note: "• built-in limitations (내재된 한계) / built-in reflexes (타고난 반사 신경)" },
+      { id: "312", ch: "CH7", word: "photosynthesize / photosynthesis", mission: "어근 photo(빛) + synthesize(합성)로 이루어진 과학 필수 어휘 뜻을 대시오", core: "photosynthesize: 광합성하다 / photosynthesis: 광합성", basic: "식물이 태양 빛(photo)을 이용해 에너지를 합성(synthesize)하는 과정", note: "• photosynthesize like mad (맹렬하게 광합성을 하다)" },
+      { id: "313", ch: "CH7", word: "acquaint / acquaintance", mission: "동사 acquaint와 명사 acquaintance의 2가지 뜻을 대시오", core: "acquaint: 알다, 익히다, 가까워지다 / acquaintance: 1) 알고 있음  2) 아는 사람, 지인", basic: "acquaint oneself with ~: ~을 잘 익히다, 익숙해지다", note: "• a wide circle of acquaintances (광범위한 지인들)" },
+      { id: "314", ch: "CH7", word: "proactive", mission: "접두어 pro-(미리, 앞서)가 붙은 형용사 proactive의 정확한 뜻을 대시오", core: "상황을 앞서서 주도하는, 사전 대책을 강구하는, 예방적인 (↔ reactive: 사후 대응적)", basic: "문제가 터진 뒤 수습하는 게 아니라 미리(pro) 움직여 주도하는 긍정 태도", note: "• proactive policies (예방적 정책) / take a more proactive approach (사전 대책 접근)" },
+      { id: "315", ch: "CH7", word: "autonomy / autonomous", mission: "각주가 점점 사라지고 있는 핵심 개념어 autonomy와 autonomous의 뜻을 대시오", core: "autonomy: 자율성, 자치권 / autonomous: 자율의, 자치권이 있는, 자율형의", basic: "외부 지시에 의존하지 않고 자기 스스로(auto) 결정하고 통제하는 능력", note: "• lacks autonomy (자율성이 부족하다) / autonomous agents (자율형 에이전트)" },
+      { id: "316", ch: "CH7", word: "perspective", mission: "'관점, 시각' 말고 미술·물리 지문에서 출제되는 perspective의 다른 뜻을 대시오", core: "(예술 작품·물리적 시각에서의) 원근법", basic: "가까운 것은 크게, 먼 것은 작게 그려 입체감을 주는 기하학적 기법", note: "• linear perspective (선형 원근법) / geometrical perspective (기하학적 원근법)" },
+      { id: "317", ch: "CH7", word: "metaphysical", mission: "철학 지문 단골 어휘 metaphysical의 뜻과 대립 개념(earthly)을 대시오", core: "형이상학적인 (세속적·실용적 학문이 아닌, 존재의 근본·추상적 원리를 탐구하는 ↔ earthly)", basic: "물리적(physical) 세계를 넘어선(meta-) 존재의 궁극적 근거와 본질에 관한 학문", note: "• metaphysical principles (형이상학적 원리: 데카르트 나무의 뿌리 비유)" },
+      { id: "318", ch: "CH7", word: "altruistically / altruistic / altruism", mission: "이제는 각주 없이 출제되는 생물·심리 필수 어휘 3총사의 뜻을 대시오", core: "altruistically: 이타적으로 / altruistic: 이타적인 / altruism: 이타주의 (↔ egoism)", basic: "자신의 이익보다 타인이나 친족의 이익을 위해 행동하는 성향", note: "• act altruistically when we feel empathy (공감을 느낄 때 이타적으로 행동한다)" },
+      { id: "319", ch: "CH7", word: "prosocial", mission: "접두어 pro-(찬성·지지)가 붙은 형용사 prosocial의 정확한 뜻을 대시오", core: "친사회적인, 사회에 이로운 (타인을 돕고 협력하는 ↔ antisocial: 반사회적)", basic: "pros and cons(찬반 양론)의 pro-와 같은 어근으로 사회에 긍정적(+) 기여", note: "• prosocial behavior (친사회적 행동: 협동·존중 등)" },
+      { id: "320", ch: "CH7", word: "Neanderthal", mission: "평가원 인류학 지문에 단골로 등장하는 고유명사/형용사 Neanderthal의 뜻을 대시오", core: "네안데르탈인(의), 구석기 시대 같은", basic: "현생 인류 이전에 살았던 원시 인류 (도구·언어·동굴 벽화 지문 단골)", note: "• Neanderthals became extinct about 40,000 years ago (약 4만 년 전 멸종)" }
     ];
 
     const CHAPTER_LABELS = {
@@ -507,7 +566,8 @@
       CH3: "Ch.3 다의어 N개",
       CH4: "Ch.4 숙어·논리",
       CH5: "Ch.5 관계·화살표",
-      CH6: "Ch.6 초기본 본질·확장"
+      CH6: "Ch.6 초기본 본질·확장",
+      CH7: "Ch.7 이걸 외워?"
     };
 
     // 망각곡선 주기 (단위: 일) - Stage 1: 1일 뒤, Stage 2: 7일 뒤, Stage 3: 14일 뒤, Stage 4: 30일 뒤
@@ -522,7 +582,7 @@
     let activeDeck = [];
     let currentIdx = 0;
     let isFlipped = false;
-    let currentFilter = 'CH6';
+    let currentFilter = 'CH7';
     let statusMode = 'ACTIVE'; // 'DUE' (오늘 복습), 'ACTIVE' (미암기), 'MISTAKE' (오답), 'MASTERED' (완료)
     let streaks = {};
     let mistakes = {};
@@ -615,6 +675,7 @@
       } catch (e) {}
       return null;
     }
+
     function encodeState(s, m, r, t = Date.now()) {
       try {
         return btoa(encodeURIComponent(JSON.stringify({ s, m, r, t })));
@@ -697,7 +758,6 @@
       for (const c of candidates) {
         const score = Object.keys(c.s || {}).length + Object.keys(c.m || {}).length + Object.keys(c.r || {}).length;
         const time = c.t || 0;
-        // 데이터가 존재하는 저장소 중 가장 최근에 저장된 기록(t)을 우선 채택 (시간 동일 시 기록량 우선)
         if (score > 0 && (time > bestTime || (time === bestTime && score > bestScore))) {
           bestTime = time;
           bestScore = score;
@@ -715,7 +775,6 @@
       }
     }
 
-    // 기존에 이미 완료(streak >= 1)했던 단어들에도 자동으로 Stage 1 타임스탬프 부여
     function migrateLegacyMastered() {
       const now = Date.now();
       for (const id of Object.keys(streaks)) {
@@ -734,7 +793,6 @@
 
       await loadAllStorages();
 
-      // 앱 접속 시 도래한 복습 단어가 있으면 자동으로 [복습] 탭 우선 활성화
       const totalDue = VOCAB_DB.filter(item => isCardDue(item.id)).length;
       if (totalDue > 0) {
         currentFilter = 'ALL';
@@ -979,12 +1037,9 @@
           ctrlMastered.classList.remove('hidden');
           footerHint.innerText = "좌로 밀면 미암기 복귀 · 우로 밀면 다음 카드";
         } else {
-          // 일반 [미암기] / [오답] 모드에서 완벽 인출 시 즉시 완료 처리 & 1일 뒤 복습 예약
-          streaks[item.id] = 1;
-          mistakes[item.id] = 0;
-          srsData[item.id] = { stage: 1, lastAt: Date.now() };
-          activeDeck.splice(currentIdx, 1);
-          showToast("암기 완료! 24시간(1일) 뒤 [복습] 탭에 자동 등장합니다");
+          ctrlBack.classList.remove('hidden');
+          ctrlMastered.classList.add('hidden');
+          footerHint.innerText = "좌로 밀면 모름 · 우로 밀면 완벽 인출";
         }
       } else {
         front.classList.remove('hidden');
@@ -1001,7 +1056,6 @@
       const item = activeDeck[currentIdx];
 
       if (known) {
-        // [복습] 모드에서 완벽 인출 시 다음 망각곡선 단계로 승급 (1일 -> 7일 -> 14일 -> 30일 -> 졸업)
         if (statusMode === 'DUE' && srsData[item.id]) {
           const nextStage = (srsData[item.id].stage || 1) + 1;
           srsData[item.id] = { stage: nextStage, lastAt: Date.now() };
@@ -1013,21 +1067,12 @@
             showToast(`복습 통과! 다음 복습은 ${nextDays}일 뒤입니다`);
           }
         } else {
-          // 일반 [미암기] / [오답] 모드에서 완벽 인출 시
-          streaks[item.id] = (streaks[item.id] || 0) + 1;
-          if (streaks[item.id] >= 2) {
-            mistakes[item.id] = 0;
-            srsData[item.id] = { stage: 1, lastAt: Date.now() };
-            activeDeck.splice(currentIdx, 1);
-            showToast("암기 완료! 24시간(1일) 뒤 [복습] 탭에 자동 등장합니다");
-          } else {
-            const passed = activeDeck.splice(currentIdx, 1)[0];
-            const minOffset = Math.min(4, activeDeck.length);
-            const maxOffset = activeDeck.length;
-            const randomPos = minOffset + Math.floor(Math.random() * (maxOffset - minOffset + 1));
-            activeDeck.splice(randomPos, 0, passed);
-            showToast("1회 통과! 한 번 더 맞추면 완료됩니다");
-          }
+          // 일반 [미암기] / [오답] 모드에서 완벽 인출 1회 시 즉시 완료 & 1일 뒤 복습 예약
+          streaks[item.id] = 1;
+          mistakes[item.id] = 0;
+          srsData[item.id] = { stage: 1, lastAt: Date.now() };
+          activeDeck.splice(currentIdx, 1);
+          showToast("암기 완료! 24시간(1일) 뒤 [복습] 탭에 자동 등장합니다");
         }
       } else {
         // 모름(망각 발생): 주기 리셋 및 미암기/오답 덱으로 강등
@@ -1108,7 +1153,6 @@
     function handleSwipe() {
       const diffX = touchEndX - touchStartX;
       const diffY = touchEndY - touchStartY;
-      // 세로 스크롤 중 오작동 방지 (가로 이동이 세로 이동보다 1.5배 이상 클 때만 스와이프 인식)
       if (Math.abs(diffX) < 50 || Math.abs(diffX) < Math.abs(diffY) * 1.5) return;
       if (!isFlipped) {
         flipCard();
