@@ -5,70 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>SNAKE VOCA | 영단어 아케이드</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg-base: #09080f;
-      --surface: rgba(18, 15, 28, 0.82);
-      --surface-strong: rgba(13, 11, 21, 0.94);
-      --border-subtle: rgba(212, 175, 55, 0.24);
-      --accent-glow: rgba(212, 175, 55, 0.16);
-      --gold: #e2c06d;
-      --gold-dim: #8c6d2b;
-    }
-
-    body {
-      word-break: keep-all;
-      overflow-wrap: break-word;
-      font-family: 'Galmuri9', 'Pretendard Variable', 'Pretendard', sans-serif;
-      background:
-        radial-gradient(ellipse 80% 45% at 50% 0%, var(--accent-glow), transparent 65%),
-        radial-gradient(circle at 50% 100%, rgba(15, 23, 42, 0.7), transparent 60%),
-        var(--bg-base);
-      color: #f4efe6;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      touch-action: manipulation;
-      transition: background-color 0.5s ease;
-    }
-
-    .font-display {
-      font-family: 'Cinzel', 'Outfit', 'Galmuri9', sans-serif;
-      letter-spacing: 0.03em;
-    }
-
-    .glass-panel {
-      background: linear-gradient(180deg, rgba(28, 23, 42, 0.88) 0%, rgba(13, 11, 21, 0.94) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-subtle);
-      box-shadow:
-        0 10px 34px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 238, 190, 0.14),
-        inset 0 0 0 1px rgba(0, 0, 0, 0.65);
-      border-radius: 14px;
-      position: relative;
-    }
-
-    .glass-card {
-      background: linear-gradient(180deg, rgba(24, 20, 36, 0.92) 0%, rgba(12, 10, 19, 0.96) 100%);
-      border: 1px solid rgba(226, 192, 109, 0.18);
-      box-shadow:
-        0 4px 16px rgba(0, 0, 0, 0.42),
-        0 3px 0 rgba(6, 5, 10, 0.9),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      border-radius: 12px;
-      transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.15s ease;
-    }
-    .glass-card:hover {
-      border-color: rgba(226, 192, 109, 0.42);
-      transform: translateY(-1px);
   <title>SNAKE VOCA | 픽셀 지렁이 영단어</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
@@ -147,6 +83,14 @@
     }
     .anim-shake { animation: screenShake 0.25s steps(4); }
 
+    @keyframes hitFlashPulse {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+    .hit-flash-active {
+      animation: hitFlashPulse 0.26s ease-out forwards;
+    }
+
     .scrollbar-none::-webkit-scrollbar {
       display: none;
     }
@@ -207,6 +151,7 @@
   <main class="flex-1 min-h-0 max-w-2xl mx-auto w-full px-2 py-0.5 relative flex flex-col">
     <div id="canvas-container" class="rpg-window flex-1 min-h-0 relative overflow-hidden bg-slate-950">
       <canvas id="game-canvas"></canvas>
+      <div id="hit-flash" class="absolute inset-0 pointer-events-none opacity-0 z-20"></div>
 
       <!-- START OVERLAY -->
       <div id="start-overlay" class="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center p-4 text-center gap-3 z-10">
@@ -215,7 +160,7 @@
           영단어의 <strong class="text-amber-300">정답 번호(①②③④) 먹이</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵이 줌아웃되며 확장</strong>됩니다!<br>
           <span class="text-rose-400 font-bold">오답 · 벽 · 꼬리 충돌 시 즉시 리셋!</span>
         </p>
-        <div class="text-[10px] text-slate-400">방향키 / WASD / 화면 탭·스와이프 / 하단 십자키</div>
+        <div class="text-[10px] text-slate-400">방향키 / WASD / 화면 탭·스와이프</div>
         <button onclick="startGame()" class="rpg-btn px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">
           ▶ 게임 시작 (Space)
         </button>
@@ -713,7 +658,51 @@
     // === 단어 출제 & 고난도 오답 생성 ===
     let currentChapter = 'ALL';
     let recentIds = [];
+    let retryQueue = []; // 틀린 단어 재출제 큐: { id, remaining }
     let currentQuestionWord = ''; // 실제 문제에 표시되는 정제 영단어
+
+    // 동의어·동일 개념 묶음 (서로의 오답 보기에서 제외해 정답을 골라도 죽는 현상 방지)
+    const SYNONYM_GROUPS = [
+      ['109', '181', '226'], // address, deal with, tackle
+      ['088', '264'],        // relevant, defining
+      ['111', '302'],        // compound, aggravate
+      ['125', '283'],        // integral, indispensable
+      ['154', '277', '311'], // be programmed to, hardwire, built-in
+      ['196', '229'],        // reflect, mirror
+      ['303', '304'],        // unaided eye, naked eye
+      ['217', '082'],        // inviting, engaging
+      ['246', '085'],        // arguably, undisputed
+      ['141', '175'],        // contribute to, give rise to
+      ['147', '152', '179'], // other than, aside from, rule out
+      ['158', '242'],        // even so, while
+      ['271', '208']         // payoff, cost/expense
+    ];
+
+    function getSynonymIdSet(id) {
+      const set = new Set([id]);
+      for (const grp of SYNONYM_GROUPS) {
+        if (grp.includes(id)) {
+          for (const gid of grp) set.add(gid);
+        }
+      }
+      return set;
+    }
+
+    function scheduleRetryWord(item) {
+      if (!item || !item.id) return;
+      const existing = retryQueue.find(r => r.id === item.id);
+      if (existing) {
+        existing.remaining = Math.min(existing.remaining, 3);
+      } else {
+        retryQueue.push({ id: item.id, remaining: 3 });
+      }
+    }
+
+    function tickRetryQueue() {
+      for (const r of retryQueue) {
+        r.remaining -= 1;
+      }
+    }
 
     // 문제 상단에 표시되는 영단어에서 한글/화살표/품사 힌트 괄호 제거
     function cleanQuestionWord(rawWord) {
@@ -773,6 +762,23 @@
 
     function pickNextWord() {
       const pool = getChapterPool();
+      const poolIds = new Set(pool.map(v => v.id));
+
+      // 틀린 단어 재출제 큐 우선 확인 (2~4문제 뒤 재등장)
+      const dueIdx = retryQueue.findIndex(r => r.remaining <= 0 && poolIds.has(r.id));
+      if (dueIdx !== -1) {
+        const dueId = retryQueue[dueIdx].id;
+        retryQueue.splice(dueIdx, 1);
+        const retryItem = pool.find(v => v.id === dueId);
+        if (retryItem) {
+          recentIds.push(retryItem.id);
+          if (recentIds.length > Math.min(12, Math.floor(pool.length / 2))) {
+            recentIds.shift();
+          }
+          return retryItem;
+        }
+      }
+
       const fresh = pool.filter(v => !recentIds.includes(v.id));
       const targetPool = fresh.length > 0 ? fresh : pool;
       const chosen = targetPool[Math.floor(Math.random() * targetPool.length)] || VOCAB_DB[0];
@@ -786,6 +792,7 @@
     function getHardDistractors(target, cleanTargetText, siblingTraps = []) {
       const hasAB = /\b[AB]\b/.test(cleanTargetText);
       const slashCount = (cleanTargetText.match(/\//g) || []).length;
+      const excludedIds = getSynonymIdSet(target.id);
 
       const picked = [];
       const seen = new Set([cleanTargetText]);
@@ -804,10 +811,10 @@
         }
       }
 
-      // 2순위: 전체 DB에서 형태(A/B 포함 여부, 슬래시 개수, 글자 길이)와 챕터가 가장 비슷한 오답 추출
+      // 2순위: 동의어 그룹을 제외한 전체 DB에서 형태(A/B 포함 여부, 슬래시 개수, 글자 길이)와 챕터가 가장 비슷한 오답 추출
       const candidates = [];
       for (const v of VOCAB_DB) {
-        if (v.id === target.id) continue;
+        if (excludedIds.has(v.id)) continue;
         const subPairs = extractSubPairs(v);
         if (subPairs) {
           for (const sp of subPairs) {
@@ -950,6 +957,7 @@
         { x: startX - 1, y: startY },
         { x: startX - 2, y: startY }
       ];
+      prevSnake = [];
       dir = { x: 1, y: 0 };
       dirQueue = [];
       growPending = 0;
@@ -1053,6 +1061,7 @@
     }
 
     function spawnNextRound() {
+      tickRetryQueue();
       currentWord = pickNextWord();
 
       // 혼동어/파생어 묶음이면 단어 1개만 뽑아 출제 + 나머지 혼동어 뜻을 오답 함정으로 배치
@@ -1239,6 +1248,7 @@
     function triggerGameOver(reasonText, chosenOption) {
       gameRunning = false;
       isGameOver = true;
+      if (currentWord) scheduleRetryWord(currentWord);
       playSfx('die');
       triggerHitFlash('rgba(244, 63, 94, 0.85)');
 
