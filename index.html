@@ -658,26 +658,57 @@
     // === 단어 출제 & 고난도 오답 생성 ===
     let currentChapter = 'ALL';
     let recentIds = [];
+    let currentQuestionWord = ''; // 실제 문제에 표시되는 정제 영단어
 
-    // 보기에서 영어 단어 스펠링·동의어 힌트를 완전히 제거해 순수 한글 뜻만 추출
+    // 문제 상단에 표시되는 영단어에서 한글/화살표/품사 힌트 괄호 제거
+    function cleanQuestionWord(rawWord) {
+      let w = rawWord || '';
+      // 한글, 화살표, +, vs가 들어간 괄호 힌트 제거 (단, (that), (the), (not) 등 영문 문법 요소는 유지)
+      w = w.replace(/\([^)]*[가-힣➔⟵↔+][^)]*\)/g, '');
+      w = w.replace(/\s*\(vs\s+[^)]*\)/gi, '');
+      return w.replace(/\s{2,}/g, ' ').trim() || rawWord;
+    }
+
+    // 보기에서 영어 스펠링·품사태그·공식기호·번호 등 모든 스포일러 제거
     function sanitizeChoiceText(raw) {
       let s = raw || '';
-      // 1) 영문 2글자 이상이 포함된 괄호 설명 제거 (단, (A > B), (A ➔ B), (+), (-) 등은 보존)
-      s = s.replace(/\([^)]*[a-zA-Z]{2,}[^)]*\)/g, '');
-      // 2) 콜론(:) 앞의 영문 단어/구문 라벨 제거 (예: "priceless: ", "in light of: ")
-      s = s.replace(/(^|[\/]\s*|\d\)\s*)(?:[a-zA-Z][a-zA-Z0-9\s\-'\/]*?):\s*/g, '$1');
-      // 3) 남아있는 영문 비교·단어 제거 (예: "≠ preserve", "means", "vs")
+      // 1) 대괄호 품사/공식 태그 제거 (예: [명사], [형], [원인 A ➔ 결과 B])
+      s = s.replace(/\[[^\]]*\]/g, '');
+      // 2) 영문·기호·화살표·부등호가 포함된 괄호 설명/힌트 제거 (예: (= emotion), (+), (-), (A > B), (A ➔ B))
+      s = s.replace(/\([^)]*[a-zA-Z➔⟵↔><=+\-↓↑≠][^)]*\)/g, '');
+      // 3) 콜론(:) 앞의 영문 단어/구문 라벨 제거 (쉼표·물결 포함 패턴까지 완벽 제거)
+      s = s.replace(/(^|[\/↔]\s*|\d\)\s*)[a-zA-Z][a-zA-Z0-9\s\-'\/,~()]*?:\s*/g, '$1');
+      // 4) 화살표 뒤 파생어 설명 정리 (예: "➔ observation(관찰)" -> 제거)
+      s = s.replace(/[➔⟵→←]\s*[a-zA-Z][a-zA-Z0-9\s\-]*(\([^)]*\))?/g, '');
+      // 5) 남아있는 영문 비교·단어 제거 (단, 단일 대문자 A, B, C, D는 관계 해석용으로 유지)
       s = s.replace(/[≠=↔]\s*[a-zA-Z]{2,}[a-zA-Z\s\-]*/g, '');
       s = s.replace(/\b[a-zA-Z]{2,}(?:-[a-zA-Z]+)*\b/g, '');
-      // 4) 빈 괄호 및 여분 기호·공백 정리
+      // 6) 번호 매기기(1), 2), 3))를 쉼표로 통일해 "다의어 번호 스포일러" 제거
+      s = s.replace(/(^|\s)\d\)\s*/g, (_, p1) => p1 ? ' / ' : '');
+      // 7) 빈 괄호 및 여분 기호·공백 정리
       s = s.replace(/\(\s*\)/g, '')
-           .replace(/\[\s*([^\]]*?)\s*\]/g, (_, inner) => inner.trim() ? `[${inner.trim()}]` : '')
-           .replace(/\s*\/\s*\/\s*/g, ' / ')
-           .replace(/^\s*[:\/\-,\s]+/, '')
-           .replace(/[\s\/\-:]+$/, '')
+           .replace(/\s*[\/↔]\s*[\/↔\s]*/g, ' / ')
+           .replace(/^\s*[:\/\-,\s➔⟵]+/, '')
+           .replace(/[\s\/\-:➔⟵]+$/, '')
            .replace(/\s{2,}/g, ' ')
            .trim();
       return s || raw;
+    }
+
+    // "priceless: ... / valueless: ..." 같은 혼동어·파생어 묶음을 개별 (단어, 뜻) 쌍으로 분해
+    function extractSubPairs(item) {
+      const segs = item.core.split(/\s*(?:\/|↔)\s*/);
+      if (segs.length < 2) return null;
+      const pairs = [];
+      for (const seg of segs) {
+        const m = seg.match(/^\s*([a-zA-Z][a-zA-Z0-9\s\-'()]*?)\s*:\s*(.+)$/);
+        if (!m) return null;
+        const subWord = cleanQuestionWord(m[1].replace(/\([^)]*\)/g, '').trim());
+        const subMean = sanitizeChoiceText(m[2]);
+        if (!subWord || !subMean) return null;
+        pairs.push({ word: subWord, meaning: subMean });
+      }
+      return pairs.length >= 2 ? pairs : null;
     }
 
     function getChapterPool() {
@@ -697,40 +728,55 @@
       return chosen;
     }
 
-    function getHardDistractors(target, cleanTargetText) {
-      const hasSlash = cleanTargetText.includes('/');
-      const hasArrow = cleanTargetText.includes('➔') || cleanTargetText.includes('⟵') || cleanTargetText.includes('>') || cleanTargetText.includes('<');
-      const hasSign = cleanTargetText.includes('(+)') || cleanTargetText.includes('(-)');
+    function getHardDistractors(target, cleanTargetText, siblingTraps = []) {
+      const hasAB = /\b[AB]\b/.test(cleanTargetText);
+      const slashCount = (cleanTargetText.match(/\//g) || []).length;
 
       const picked = [];
       const seen = new Set([cleanTargetText]);
 
-      // 대조어(vs) 문제는 앞뒤 뜻을 뒤집은 함정 오답 1개를 우선 추가!
-      if (target.word.includes('vs') && cleanTargetText.includes(' / ')) {
-        const parts = cleanTargetText.split(' / ');
-        if (parts.length >= 2) {
-          const swapped = [...parts].reverse().join(' / ');
-          if (!seen.has(swapped)) {
-            picked.push({ text: swapped, isCorrect: false, item: target, isSwappedTrap: true });
-            seen.add(swapped);
-          }
+      // 1순위: 같은 혼동어/파생어 세트의 다른 단어 뜻들을 함정 오답으로 우선 투입!
+      for (const trap of shuffleArray(siblingTraps)) {
+        if (picked.length >= 3) break;
+        if (trap.meaning && !seen.has(trap.meaning)) {
+          picked.push({
+            text: trap.meaning,
+            isCorrect: false,
+            item: { word: trap.word },
+            isSiblingTrap: true
+          });
+          seen.add(trap.meaning);
         }
       }
 
-      const candidates = VOCAB_DB.filter(v => v.id !== target.id).map(v => {
-        const txt = sanitizeChoiceText(v.core);
+      // 2순위: 전체 DB에서 형태(A/B 포함 여부, 슬래시 개수, 글자 길이)와 챕터가 가장 비슷한 오답 추출
+      const candidates = [];
+      for (const v of VOCAB_DB) {
+        if (v.id === target.id) continue;
+        const subPairs = extractSubPairs(v);
+        if (subPairs) {
+          for (const sp of subPairs) {
+            candidates.push({ item: { word: sp.word }, ch: v.ch, text: sp.meaning });
+          }
+        } else {
+          candidates.push({ item: v, ch: v.ch, text: sanitizeChoiceText(v.core) });
+        }
+      }
+
+      const scored = candidates.map(c => {
         let score = Math.random() * 2.5;
-        if (v.ch === target.ch) score += 6;
-        if (hasSlash && txt.includes('/')) score += 4;
-        if (hasArrow && (txt.includes('➔') || txt.includes('⟵') || txt.includes('>') || txt.includes('<'))) score += 5;
-        if (hasSign && (txt.includes('(+)') || txt.includes('(-)'))) score += 3;
-        const lenDiff = Math.abs(txt.length - cleanTargetText.length);
-        score += Math.max(0, 3 - lenDiff / 12);
-        return { item: v, text: txt, score };
+        if (c.ch === target.ch) score += 5;
+        const cHasAB = /\b[AB]\b/.test(c.text);
+        if (hasAB === cHasAB) score += 8; // A/B 구조가 같아야 찍히지 않음
+        const cSlashCount = (c.text.match(/\//g) || []).length;
+        if (slashCount === cSlashCount) score += 5; // 항목 개수 일치
+        const lenDiff = Math.abs(c.text.length - cleanTargetText.length);
+        score += Math.max(0, 4 - lenDiff / 8);
+        return { ...c, score };
       });
 
-      candidates.sort((a, b) => b.score - a.score);
-      const topPool = shuffleArray(candidates.slice(0, 12));
+      scored.sort((a, b) => b.score - a.score);
+      const topPool = shuffleArray(scored.slice(0, 18));
       for (const c of topPool) {
         if (picked.length >= 3) break;
         if (c.text && !seen.has(c.text)) {
@@ -946,15 +992,30 @@
 
     function spawnNextRound() {
       currentWord = pickNextWord();
-      const cleanAnswer = sanitizeChoiceText(currentWord.core);
-      const distractors = getHardDistractors(currentWord, cleanAnswer);
+
+      // 혼동어/파생어 묶음이면 단어 1개만 뽑아 출제 + 나머지 혼동어 뜻을 오답 함정으로 배치
+      const subPairs = extractSubPairs(currentWord);
+      let cleanAnswer = '';
+      let siblingTraps = [];
+
+      if (subPairs) {
+        const chosenIdx = Math.floor(Math.random() * subPairs.length);
+        currentQuestionWord = subPairs[chosenIdx].word;
+        cleanAnswer = subPairs[chosenIdx].meaning;
+        siblingTraps = subPairs.filter((_, idx) => idx !== chosenIdx);
+      } else {
+        currentQuestionWord = cleanQuestionWord(currentWord.word);
+        cleanAnswer = sanitizeChoiceText(currentWord.core);
+      }
+
+      const distractors = getHardDistractors(currentWord, cleanAnswer, siblingTraps);
       currentOptions = shuffleArray([
         { text: cleanAnswer, isCorrect: true, item: currentWord },
         ...distractors
       ]);
 
       document.getElementById('q-badge').textContent = currentWord.ch;
-      document.getElementById('q-word').textContent = currentWord.word;
+      document.getElementById('q-word').textContent = currentQuestionWord;
 
       for (let i = 0; i < 4; i++) {
         const el = document.getElementById(`opt-text-${i}`);
@@ -1121,8 +1182,8 @@
       const wrongEl = document.getElementById('go-wrong-picked');
       if (wrongOption) {
         wrongEl.classList.remove('hidden');
-        wrongEl.textContent = wrongOption.isSwappedTrap
-          ? `내가 먹은 오답: "${wrongOption.text}" (순서 뒤집기 함정!)`
+        wrongEl.textContent = wrongOption.isSiblingTrap
+          ? `내가 먹은 오답: "${wrongOption.text}" (혼동어 함정: ${wrongOption.item ? wrongOption.item.word : ''})`
           : `내가 먹은 오답: "${wrongOption.text}" (${wrongOption.item ? wrongOption.item.word : ''})`;
       } else {
         wrongEl.classList.add('hidden');
@@ -1446,7 +1507,8 @@
     }
 
     function speakCurrentWord() {
-      if (currentWord) speakText(currentWord.word);
+      if (currentQuestionWord) speakText(currentQuestionWord);
+      else if (currentWord) speakText(currentWord.word);
     }
 
     function togglePause() {
