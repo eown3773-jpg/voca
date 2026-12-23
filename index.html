@@ -5,237 +5,245 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>V-Flash | 단어별 망각곡선 자동 복습 V단어</title>
+  <title>SNAKE VOCA | 픽셀 지렁이 영단어</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --px-bg: #070a12;
+      --px-panel: #111827;
+      --px-panel-dark: #0a0f1c;
+    }
+
     body {
       word-break: keep-all;
       overflow-wrap: break-word;
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-family: 'Galmuri11', 'Apple SD Gothic Neo', monospace;
+      background-color: var(--px-bg);
+      color: #f8fafc;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-      touch-action: pan-y;
+      touch-action: manipulation;
+      image-rendering: pixelated;
     }
-    .card-enter {
-      animation: popIn 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    .font-pixel-en {
+      font-family: 'Press Start 2P', 'Galmuri11', monospace;
     }
-    @keyframes popIn {
-      from { opacity: 0; transform: scale(0.97) translateY(6px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
+
+    .rpg-window {
+      background-color: var(--px-panel);
+      border: 2px solid #94a3b8;
+      box-shadow:
+        inset 0 0 0 2px #050811,
+        0 4px 0 0 #02040a;
+      border-radius: 6px;
     }
+
+    .rpg-window-dark {
+      background-color: var(--px-panel-dark);
+      border: 2px solid #334155;
+      box-shadow: inset 0 0 0 2px #050811;
+      border-radius: 4px;
+    }
+
+    .rpg-btn {
+      border: 2px solid #cbd5e1;
+      box-shadow:
+        inset -2px -3px 0 0 rgba(0, 0, 0, 0.42),
+        inset 2px 2px 0 0 rgba(255, 255, 255, 0.16),
+        0 3px 0 0 #02040a;
+      border-radius: 5px;
+      transition: transform 0.05s steps(2);
+      touch-action: manipulation;
+    }
+    .rpg-btn:active {
+      transform: translateY(2px);
+      box-shadow:
+        inset 2px 2px 0 0 rgba(0, 0, 0, 0.5),
+        0 1px 0 0 #02040a;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-5px, 3px); }
+      50% { transform: translate(5px, -3px); }
+      75% { transform: translate(-4px, -2px); }
+    }
+    .anim-shake { animation: screenShake 0.25s steps(4); }
+
     .scrollbar-none::-webkit-scrollbar {
       display: none;
     }
   </style>
 </head>
-<body class="bg-neutral-950 text-neutral-100 h-[100dvh] flex flex-col justify-between overflow-hidden selection:bg-rose-500 selection:text-white">
+<body class="h-[100dvh] flex flex-col justify-between overflow-hidden bg-[#070a12]">
 
-  <!-- TOP HEADER -->
-  <header class="pt-3 pb-2 px-4 max-w-md mx-auto w-full z-20">
-    <div class="flex items-center justify-between mb-2">
-      <div class="flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-emerald-500" title="4중 자동 영구 저장 활성화됨"></span>
-        <span class="text-xs font-black tracking-wider text-neutral-300">V-FLASH</span>
-        <span id="progress-text" class="text-xs font-mono text-neutral-500 ml-0.5">1 / 20</span>
+  <!-- TOP HUD BAR -->
+  <header class="pt-1.5 pb-1 px-2 max-w-2xl mx-auto w-full z-20 space-y-1 shrink-0">
+    <div class="rpg-window px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
+        <div class="px-1.5 py-1 bg-emerald-400 text-slate-950 font-pixel-en text-[9px] rounded-sm shrink-0">
+          SNAKE VOCA
+        </div>
+        <div class="flex items-center gap-2.5 text-[11px] font-bold">
+          <span class="text-emerald-300">🐍길이 <span id="hud-len" class="text-white">3</span></span>
+          <span class="text-amber-300">🔥연속 <span id="hud-streak" class="text-white">0</span></span>
+          <span class="text-cyan-300">👑최고 <span id="hud-best" class="text-white">0</span></span>
+          <span class="text-fuchsia-300 hidden sm:inline">🗺️<span id="hud-map" class="text-white">12×10</span></span>
+        </div>
       </div>
 
-      <div class="flex items-center gap-1">
-        <button onclick="setStatusMode('DUE')" id="mode-DUE" class="px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-900 text-amber-300 border border-amber-500/40 flex items-center gap-1 transition">
-          <i class="ph-fill ph-alarm"></i>
-          <span>복습</span>
-          <span id="due-count" class="font-mono">0</span>
+      <div class="flex items-center gap-1 shrink-0">
+        <button onclick="togglePause()" id="btn-pause" class="px-2 py-1 bg-slate-800 border border-slate-500 text-slate-200 rounded-sm text-[10px] font-bold">
+          ⏸️
         </button>
-        <button onclick="setStatusMode('ACTIVE')" id="mode-ACTIVE" class="px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-950 transition">
-          미암기 <span id="active-count" class="font-mono">0</span>
-        </button>
-        <button onclick="setStatusMode('MISTAKE')" id="mode-MISTAKE" class="px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-900 text-neutral-400 border border-neutral-800 flex items-center gap-0.5 transition">
-          <i class="ph-fill ph-fire text-rose-500"></i>
-          <span id="mistake-count" class="text-rose-400 font-mono">0</span>
-        </button>
-        <button onclick="setStatusMode('MASTERED')" id="mode-MASTERED" class="px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-900 text-neutral-400 border border-neutral-800 flex items-center gap-0.5 transition">
-          <i class="ph-bold ph-check-circle text-emerald-500"></i>
-          <span id="mastered-count" class="text-emerald-400 font-mono">0</span>
-        </button>
-        <button onclick="reshuffleCurrentDeck()" title="순서 다시 섞기" class="p-1.5 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white transition">
-          <i class="ph-bold ph-shuffle text-xs"></i>
-        </button>
-        <button onclick="openBackupModal()" title="백업 및 복구" class="p-1.5 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white transition">
-          <i class="ph-bold ph-floppy-disk text-xs"></i>
+        <button onclick="toggleSound()" id="btn-sound" class="p-1.5 bg-slate-800 border border-slate-500 rounded-sm text-amber-300">
+          <i id="sound-icon" class="ph-bold ph-speaker-high text-xs"></i>
         </button>
       </div>
     </div>
 
-    <!-- CHAPTER THEME TABS -->
-    <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 text-xs">
-      <button onclick="setFilter('CH7')" id="tab-CH7" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-100 text-neutral-950 transition">
-        Ch.7 이걸 외워? ★
-      </button>
-      <button onclick="setFilter('ALL')" id="tab-ALL" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        전체
-      </button>
-      <button onclick="setFilter('CH6')" id="tab-CH6" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.6 초기본 확장
-      </button>
-      <button onclick="setFilter('CH1')" id="tab-CH1" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.1 혼동어 대조
-      </button>
-      <button onclick="setFilter('CH2')" id="tab-CH2" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.2 속뜻·방향성
-      </button>
-      <button onclick="setFilter('CH3')" id="tab-CH3" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.3 다의어 N개
-      </button>
-      <button onclick="setFilter('CH4')" id="tab-CH4" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.4 숙어·논리
-      </button>
-      <button onclick="setFilter('CH5')" id="tab-CH5" class="px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition">
-        Ch.5 관계·화살표
+    <!-- SIMPLE CHAPTER FILTER -->
+    <div class="flex items-center gap-1 overflow-x-auto scrollbar-none text-[10px] pb-0.5">
+      <button onclick="selectChapter('ALL')" id="ch-btn-ALL" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-emerald-400 text-slate-950 border border-emerald-200">전체</button>
+      <button onclick="selectChapter('CH1')" id="ch-btn-CH1" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.1</button>
+      <button onclick="selectChapter('CH2')" id="ch-btn-CH2" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.2</button>
+      <button onclick="selectChapter('CH3')" id="ch-btn-CH3" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.3</button>
+      <button onclick="selectChapter('CH4')" id="ch-btn-CH4" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.4</button>
+      <button onclick="selectChapter('CH5')" id="ch-btn-CH5" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.5</button>
+      <button onclick="selectChapter('CH6')" id="ch-btn-CH6" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.6</button>
+      <button onclick="selectChapter('CH7')" id="ch-btn-CH7" class="px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700">Ch.7</button>
+    </div>
+
+    <!-- CURRENT ENGLISH WORD BAR -->
+    <div class="rpg-window-dark px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <span id="q-badge" class="px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[9px] font-bold rounded-sm shrink-0">CH1</span>
+        <span id="q-word" class="text-base sm:text-lg font-bold text-amber-300 truncate">attitude</span>
+      </div>
+      <button onclick="speakCurrentWord()" class="px-2.5 py-1 bg-slate-800 border border-slate-500 rounded-sm text-amber-300 text-xs font-bold shrink-0 flex items-center gap-1">
+        <i class="ph-bold ph-speaker-high"></i>
       </button>
     </div>
   </header>
 
-  <!-- MAIN FLASHCARD -->
-  <main class="flex-1 max-w-md mx-auto w-full px-4 py-2 flex flex-col justify-center">
-    <div id="flashcard" onclick="flipCard()" class="w-full h-full max-h-[540px] bg-neutral-900 border border-neutral-800/90 rounded-[2rem] p-7 flex flex-col justify-between relative shadow-2xl cursor-pointer transition-transform duration-150 active:scale-[0.99]">
-      
-      <!-- CARD TOP: CHAPTER THEME BADGE & SRS STAGE -->
-      <div class="flex items-center justify-between">
-        <span id="card-chapter-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400">
-          Ch.7 이걸 외워?
-        </span>
-        <div class="flex items-center gap-2">
-          <span id="card-srs-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400">미암기</span>
-          <span id="card-id" class="text-xs font-mono text-neutral-500">No.267</span>
-          <span id="card-streak" class="text-xs font-mono font-bold text-rose-400"></span>
-          <button onclick="event.stopPropagation(); speakWord();" class="p-1.5 -mr-1.5 text-neutral-400 hover:text-white transition">
-            <i class="ph-bold ph-speaker-high text-base"></i>
+  <!-- SNAKE ARENA CANVAS -->
+  <main class="flex-1 min-h-0 max-w-2xl mx-auto w-full px-2 py-0.5 relative flex flex-col">
+    <div id="canvas-container" class="rpg-window flex-1 min-h-0 relative overflow-hidden bg-slate-950">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- START OVERLAY -->
+      <div id="start-overlay" class="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center p-4 text-center gap-3 z-10">
+        <div class="text-emerald-300 font-pixel-en text-sm sm:text-base tracking-wider">SNAKE VOCA</div>
+        <p class="text-xs text-slate-200 leading-relaxed max-w-xs">
+          영단어의 <strong class="text-amber-300">정답 번호(①②③④) 먹이</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵이 줌아웃되며 확장</strong>됩니다!<br>
+          <span class="text-rose-400 font-bold">오답 · 벽 · 꼬리 충돌 시 즉시 리셋!</span>
+        </p>
+        <div class="text-[10px] text-slate-400">방향키 / WASD / 화면 스와이프 / 하단 십자키</div>
+        <button onclick="startGame()" class="rpg-btn px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">
+          ▶ 게임 시작 (Space)
+        </button>
+      </div>
+
+      <!-- READY TO LAUNCH BANNER (맵과 먹이가 보이는 대기 상태) -->
+      <div id="ready-banner" class="hidden absolute inset-0 flex items-center justify-center p-3 z-10 pointer-events-none">
+        <div class="rpg-window px-4 py-3 bg-slate-950/90 border-emerald-400 text-center space-y-2 pointer-events-auto shadow-2xl">
+          <div class="text-xs font-bold text-emerald-300">🐍 리셋 완료! 단어와 먹이를 확인하세요</div>
+          <button onclick="startGame()" class="rpg-btn px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
+            ▶ 출발하기 (Space)
           </button>
         </div>
       </div>
 
-      <!-- FRONT FACE: THEME-SPECIFIC ACTIVE MISSION -->
-      <div id="face-front" class="my-auto text-center px-1 card-enter">
-        <h2 id="front-word" class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-snug mb-5">
-          seal
-        </h2>
-        
-        <div class="inline-block bg-neutral-950/90 border border-neutral-800 rounded-2xl px-4 py-3 max-w-full">
-          <p id="front-mission" class="text-sm font-bold text-amber-300 leading-relaxed">
-            '봉인하다' 외에 평가원 기출 속뜻 2가지(명사·동사)를 대시오
-          </p>
+      <!-- CORRECT FLASH BANNER -->
+      <div id="vocab-flash-banner" class="absolute bottom-1.5 left-1.5 right-1.5 bg-slate-950/92 border-l-4 border-emerald-400 px-2.5 py-1 rounded-sm pointer-events-none opacity-0 transition-opacity duration-150">
+        <div class="flex items-center justify-between gap-2">
+          <span id="flash-word" class="text-[11px] font-bold text-emerald-300 shrink-0">✓ 정답!</span>
+          <span id="flash-core" class="text-[10px] text-slate-100 truncate">핵심 뜻</span>
         </div>
-      </div>
-
-      <!-- EMPTY DECK STATE -->
-      <div id="face-empty" class="my-auto text-center px-4 hidden card-enter space-y-4">
-        <div id="empty-icon" class="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto text-2xl">
-          <i class="ph-bold ph-confetti"></i>
-        </div>
-        <h3 id="empty-title" class="text-xl font-black text-white">현재 챕터 모두 암기 완료!</h3>
-        <p id="empty-desc" class="text-xs text-neutral-400 leading-relaxed">
-          모든 단어가 [완료] 보관함으로 이동되었습니다.<br>1일·7일·14일·30일이 지나면 [복습] 탭에 자동으로 나타납니다.
-        </p>
-      </div>
-
-      <!-- BACK FACE: ANSWER & CORE LOGIC -->
-      <div id="face-back" class="my-auto hidden card-enter space-y-4 overflow-y-auto scrollbar-none py-1">
-        <div>
-          <div id="back-word" class="text-sm font-bold text-neutral-400 mb-1">seal</div>
-          <div id="back-core" class="text-xl sm:text-2xl font-black text-rose-400 leading-snug">
-            1) [명] 바다표범, 물개  2) [동] 확정하다, 결정하다
-          </div>
-        </div>
-
-        <div class="h-px bg-neutral-800 w-full"></div>
-
-        <div class="space-y-3 text-sm">
-          <div>
-            <span id="back-basic-label" class="text-[11px] font-bold text-neutral-500 block mb-0.5">기본 뜻 · 출발점</span>
-            <p id="back-basic" class="text-neutral-200 font-semibold">봉인하다, 봉인·인장</p>
-          </div>
-          <div>
-            <span id="back-note-label" class="text-[11px] font-bold text-neutral-500 block mb-0.5">출제 포인트 · 손필기 핵심</span>
-            <p id="back-note" class="text-neutral-300 leading-relaxed whitespace-pre-line">• We seal our own doom (우리는 우리 자신의 파멸을 확정한다)</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- BOTTOM HINT -->
-      <div class="text-center">
-        <span id="card-footer-hint" class="text-[11px] font-medium text-neutral-600">
-          머릿속으로 답을 먼저 떠올린 뒤 탭하세요
-        </span>
       </div>
     </div>
   </main>
 
-  <!-- BOTTOM CONTROLS -->
-  <footer class="pb-6 pt-2 px-4 max-w-md mx-auto w-full z-20">
-    <div id="controls-front">
-      <button onclick="flipCard()" class="w-full py-4 rounded-2xl bg-neutral-800 hover:bg-neutral-750 active:bg-neutral-700 text-neutral-200 font-bold text-base transition">
-        정답 확인
-      </button>
+  <!-- BOTTOM: 4 COLOR-CODED CHOICES + COMPACT D-PAD -->
+  <footer class="pb-2 pt-1 px-2 max-w-2xl mx-auto w-full shrink-0 z-20 space-y-1.5">
+    <div id="choices-grid" class="grid grid-cols-2 gap-1.5">
+      <div id="opt-0" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-rose-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
+        <span class="px-1 py-0.5 bg-rose-500 text-white font-bold rounded-sm text-[9px] shrink-0">1</span>
+        <span id="opt-text-0" class="text-slate-100 line-clamp-2">보기 1</span>
+      </div>
+      <div id="opt-1" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-sky-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
+        <span class="px-1 py-0.5 bg-sky-500 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">2</span>
+        <span id="opt-text-1" class="text-slate-100 line-clamp-2">보기 2</span>
+      </div>
+      <div id="opt-2" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-emerald-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
+        <span class="px-1 py-0.5 bg-emerald-500 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">3</span>
+        <span id="opt-text-2" class="text-slate-100 line-clamp-2">보기 3</span>
+      </div>
+      <div id="opt-3" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-amber-400 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
+        <span class="px-1 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">4</span>
+        <span id="opt-text-3" class="text-slate-100 line-clamp-2">보기 4</span>
+      </div>
     </div>
 
-    <div id="controls-back" class="hidden grid grid-cols-2 gap-3">
-      <button onclick="judgeCard(false)" class="py-4 rounded-2xl bg-neutral-900 border border-rose-500/40 active:bg-rose-950/60 text-rose-400 font-black text-base flex items-center justify-center gap-2 transition">
-        <i class="ph-bold ph-x text-lg"></i>
-        <span>모름 (초기화)</span>
-      </button>
-      <button onclick="judgeCard(true)" class="py-4 rounded-2xl bg-rose-500 active:bg-rose-600 text-white font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20 transition">
-        <i class="ph-bold ph-check text-lg"></i>
-        <span>완벽 인출</span>
-      </button>
-    </div>
-
-    <div id="controls-mastered" class="hidden grid grid-cols-2 gap-3">
-      <button onclick="unmasterCurrentCard()" class="py-4 rounded-2xl bg-neutral-900 border border-amber-500/40 active:bg-amber-950/50 text-amber-300 font-bold text-sm flex items-center justify-center gap-1.5 transition">
-        <i class="ph-bold ph-arrow-counter-clockwise text-base"></i>
-        <span>까먹음 (복귀)</span>
-      </button>
-      <button onclick="nextMasteredCard()" class="py-4 rounded-2xl bg-emerald-500 active:bg-emerald-600 text-neutral-950 font-black text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 transition">
-        <span>기억남 (다음)</span>
-        <i class="ph-bold ph-arrow-right text-base"></i>
-      </button>
+    <!-- COMPACT TOUCH D-PAD -->
+    <div class="flex items-center justify-center gap-2 pt-0.5">
+      <button onpointerdown="setDirection(-1, 0)" class="rpg-btn w-12 h-9 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm flex items-center justify-center">◀</button>
+      <div class="flex flex-col gap-1">
+        <button onpointerdown="setDirection(0, -1)" class="rpg-btn w-12 h-8 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center">▲</button>
+        <button onpointerdown="setDirection(0, 1)" class="rpg-btn w-12 h-8 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center">▼</button>
+      </div>
+      <button onpointerdown="setDirection(1, 0)" class="rpg-btn w-12 h-9 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm flex items-center justify-center">▶</button>
     </div>
   </footer>
 
-  <!-- BACKUP MODAL -->
-  <div id="backup-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-neutral-900 border border-neutral-800 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-black text-white flex items-center gap-2">
-          <i class="ph-bold ph-shield-check text-emerald-500"></i>
-          <span>망각곡선 기록 & 백업 코드</span>
-        </h3>
-        <button onclick="closeBackupModal()" class="text-neutral-500 hover:text-white p-1">
-          <i class="ph-bold ph-x text-lg"></i>
-        </button>
+  <!-- GAME OVER / RESET MODAL -->
+  <div id="gameover-modal" class="fixed inset-0 bg-black/88 z-50 hidden flex items-center justify-center p-3">
+    <div class="rpg-window p-4 max-w-md w-full max-h-[90dvh] flex flex-col gap-3 overflow-y-auto scrollbar-none">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <span id="go-reason" class="px-2 py-0.5 bg-rose-600 text-white font-bold text-xs rounded-sm">💀 오답! 지렁이 리셋</span>
+        <span id="go-score-badge" class="font-pixel-en text-[10px] text-amber-300">연속 0</span>
       </div>
-      
-      <p class="text-xs text-neutral-400 leading-relaxed">
-        단어별 <strong class="text-amber-300">완벽 인출 시각(1일·7일·14일·30일 주기)</strong>과 학습 기록이 자동 저장됩니다.
-      </p>
 
-      <textarea id="backup-code-box" rows="3" class="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-3 text-xs font-mono text-neutral-300 focus:outline-none focus:border-rose-500" placeholder="복구할 백업 코드 붙여넣기"></textarea>
-
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button onclick="copyBackupCode()" class="py-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-          <i class="ph-bold ph-copy"></i>
-          <span>코드 복사</span>
-        </button>
-        <button onclick="restoreBackupCode()" class="py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-          <i class="ph-bold ph-download-simple"></i>
-          <span>코드로 복구</span>
-        </button>
+      <div class="rpg-window-dark p-3 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span id="go-word" class="text-base font-bold text-amber-300">attitude</span>
+          <button onclick="speakCurrentWord()" class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-sm text-amber-300 text-[10px] font-bold">
+            🔊 발음
+          </button>
+        </div>
+        <div id="go-wrong-picked" class="hidden text-[11px] text-rose-400 bg-rose-950/50 px-2 py-1 rounded-sm border border-rose-500/40"></div>
+        <div class="border-t border-slate-800 pt-1.5">
+          <span class="text-[10px] font-bold text-emerald-400 block">▶ 정답</span>
+          <p id="go-core" class="text-sm font-bold text-white mt-0.5 leading-snug"></p>
+        </div>
+        <div class="border-t border-slate-800 pt-1.5">
+          <span class="text-[10px] font-bold text-sky-300 block">▶ 포인트</span>
+          <p id="go-note" class="text-slate-300 mt-0.5 leading-relaxed whitespace-pre-line"></p>
+        </div>
       </div>
+
+      <button onclick="restartFromGameOver()" class="rpg-btn w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">
+        🔄 리셋하기 (Space)
+      </button>
     </div>
   </div>
 
-  <!-- TOAST -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 bg-neutral-800 text-neutral-200 text-xs font-bold rounded-full shadow-xl pointer-events-none opacity-0 transition-opacity duration-150">
-    메시지
+  <!-- RETRO TOAST -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 bg-slate-950 border-2 border-amber-400 text-amber-200 text-xs font-bold rounded-sm shadow-xl pointer-events-none opacity-0 transition-opacity duration-150 whitespace-nowrap">
+    알림
   </div>
 
   <script>
@@ -458,433 +466,184 @@
       { id: "220", ch: "CH6", word: "social / socialize", mission: "'사회의' 말고 생물·심리 지문에서 social과 socialize의 본질 뜻을 대시오", core: "social: 사교적인, 무리 짓기를 좋아하는 / socialize: 어울리다, 사회화하다", basic: "혼자 떨어져 살지 않고 집단(community)을 이루어 모이기를 좋아하는 성질", note: "• social animals: 무리 생활을 하는 사교적 동물들" },
       { id: "221", ch: "CH6", word: "part / partial vs impartial", mission: "'부분'에서 확장된 partial과 부정접두사 impartial의 대립 뜻을 대시오", core: "partial: 편파적인, 불공평한, 부분적인 ↔ impartial: 공정한, 편견 없는 (= fair)", basic: "한쪽 편(part)만 들고 편애함(partial) ↔ 어느 편도 들지 않음(impartial)", note: "• partiality(편파성) ↔ impartiality(공정성, 공평무사)" },
       { id: "222", ch: "CH6", word: "still", mission: "'여전히' 말고 형용사·명사로 쓰일 때의 확장 뜻을 대시오", core: "1) [형] 움직이지 않는, 정지한, 고요한  2) [명] 정적, 고요 (stillness)", basic: "시간이 멈춘 듯 소리나 움직임이 전혀 없는 정지 이미지", note: "• still water (잔잔한 물) / stand still (가만히 서 있다) / still pictures (정지 사진)" },
-      { id: "223", ch: "CH6", word: "manner / manners", mission: "단수 manner와 복수형 manners의 의미 분기를 구분하시오", core: "manner(단수): 방식, 방법 / manners(복수): 예절, 예의범절", basic: "in all manner of ways (온갖 방식으로) vs bad manners (나쁜 예절)", note: "• 단·복수에 따라 '방법'과 '예의'로 뜻이 갈리는 핵심 어휘" },
-      { id: "224", ch: "CH6", word: "things", mission: "'물건들' 말고 독해 지문에서 가장 빈번하게 쓰이는 확장 뜻을 대시오", core: "상황, 형편, 사정, 일의 돌아가는 형국", basic: "Things are not good (상황이 좋지 않다) / How are things? (요즘 어때요?)", note: "• 눈에 보이는 사물이 아니라 추상적인 '전반적 상황'을 지칭" },
-      { id: "225", ch: "CH6", word: "shoe (in someone's shoes)", mission: "'신발'에서 확장된 관용구 'in A's shoes'의 정확한 뜻을 대시오", core: "A의 입장이 되어, A의 처지에서 (= in A's position/situation)", basic: "다른 사람의 신발을 직접 신고 걸어보며 그 처지를 이해하는 이미지", note: "• put yourself in someone else's shoes: 역지사지로 남의 입장에 서 보다" },
-      { id: "226", ch: "CH6", word: "tackle", mission: "'태클하다' 말고 문제·과제 목적어가 올 때의 확장 뜻을 대시오", core: "(어려운 문제·과제에) 단호히 맞서 다루다, 해결하다 (= deal with, confront)", basic: "상대 선수를 정면으로 부딪쳐 저지하는 단호한 의지의 이미지", note: "• tackle inflation (인플레에 맞서 해결하다) / tackle problems (문제를 다루다)" },
-      { id: "227", ch: "CH6", word: "coin", mission: "'동전' 말고 동사 coin과 수동태 'be coined to V'의 뜻을 대시오", core: "1) (새로운 낱말·용어를) 처음으로 만들어내다  2) A be coined to B: B하기 위해 만들어지다", basic: "금속을 찍어 세상에 없던 새 화폐를 주조하듯 새 단어를 탄생시키는 이미지", note: "• newly-coined words (신조어) / coined the term (그 용어를 처음 만들었다)" },
-      { id: "228", ch: "CH6", word: "pay", mission: "'돈을 지불하다' 말고 문맥에 따른 (+)/(-) 양면 확장 뜻을 대시오", core: "1) (+) 이득이 되다, 보상을 주다 (사물 주어)  2) (-) (희생·행동의) 대가를 치르다 (사람 주어)", basic: "주고받는 계산의 이미지: 행위가 이득을 돌려줌(+) vs 잘못에 대한 대가를 치름(-)", note: "• Crime doesn't pay (범죄는 수지가 안 맞는다: +) / You'll pay for that (대가를 치를 거다: -)" },
-      { id: "229", ch: "CH6", word: "mirror", mission: "'거울'에서 확장된 동사 mirror의 뜻과 인과 방향을 대시오", core: "잘 보여주다, 반영하다 (= reflect) [A mirror B ➔ A ⟵ B]", basic: "거울이 앞의 사물을 그대로 비추듯 현상이 원인을 반영하는 이미지", note: "• Heritage is a mirror reflecting the past (유산은 과거를 반영하는 거울이다)" },
-      { id: "230", ch: "CH6", word: "second / secondary", mission: "'두 번째'에서 확장된 형용사 secondary의 평가원 핵심 뜻을 대시오", core: "1) 2류의, 열등한 (inferior)  2) 부차적인, 덜 중요한 (= incidental, optional)", basic: "1등(primary)이 아니라 그 뒤로 밀려난 중요도 낮은 2순위 이미지", note: "• secondary importance (부차적 중요성) / secondary education (중등교육: 중·고교)" },
-      { id: "231", ch: "CH6", word: "increasingly", mission: "'증가하게'라고 어색하게 직역하지 않고 자연스럽게 옮기는 뜻을 대시오", core: "점점, 갈수록, 더욱더 (= more and more)", basic: "시간이 흐를수록 정도가 계속 커져가는 추세 부사", note: "• increasingly unrealistic (점점 더 비현실적인)" },
-      { id: "232", ch: "CH6", word: "party", mission: "'파티·잔치' 말고 정치·법률·관계 지문 속 확장 뜻 2가지를 대시오", core: "1) 정당, 단체 (political party)  2) (사건·계약·갈등의) 당사자, 측", basic: "특정 목적이나 이해관계로 묶인 '한 편(쪽)'의 이미지", note: "• third party (제3자) / guilty/innocent party (가해자/피해자 측) / each party (각 당사자)" },
-      { id: "233", ch: "CH6", word: "beyond", mission: "'~너머에' 말고 추상 대상과 결합할 때의 '부정어 기능'을 대시오", core: "A의 수준을 넘어선 = A로는 할 수 없는, ~을 초월한 (부정어 역할!)", basic: "내 손과 능력의 한계선 바깥으로 벗어나 닿지 않는 이미지", note: "• beyond repair (수리 불가능한) / beyond my reach (내 손이 닿지 않는) / beyond doubt (의심할 여지 없는)" },
-      { id: "234", ch: "CH6", word: "very (the very + 명사)", mission: "부사 '매우'가 아닌 형용사 'the very + 명사'의 뜻을 대시오", core: "바로 그 (정확히 일치함을 강조하는 지칭어)", basic: "다른 것이 아닌 딱 그 대상을 손가락으로 짚어 강조하는 이미지", note: "• the very features (바로 그 특징들) / the very essence (바로 그 본질)" },
-      { id: "235", ch: "CH6", word: "pale", mission: "'창백한' 말고 비교 문맥에서 형용사·동사 pale의 확장 뜻을 대시오", core: "초라한, 어설픈, 별것 아닌 것으로 보이다 (pale in comparison with)", basic: "핏기 없이 흐릿하여 다른 것에 비해 존재감이 턱없이 부족한 이미지", note: "• a pale imitation (어설픈 모방품) / pales in comparison with (~에 비하면 초라하고 낮다)" },
-      { id: "236", ch: "CH6", word: "press", mission: "'누르다·압박하다' 말고 사회·시사 지문에서의 명사 확장 뜻 2가지를 대시오", core: "1) 신문(과 잡지), 언론, 보도  2) 언론인들, 기자들", basic: "활자를 종이에 찍어 내리누르는 인쇄기에서 언론·보도로 확장", note: "• covered in the press (언론에 보도되다) / the Press (기자들, 언론인들)" },
-      { id: "237", ch: "CH6", word: "life", mission: "'삶·생명' 말고 과학·생물 지문에서 가산/불가산으로 쓰이는 구체적 뜻을 대시오", core: "생물, 생명체 (plant/animal life = 식/동물 생물)", basic: "살아 숨 쉬는 개별 생명체나 생물군 전체를 지칭", note: "• What is life? (생명체란 무엇인가?) / organic life (유기 생명체)" },
-      { id: "238", ch: "CH6", word: "cultivate", mission: "'농작물을 경작하다' 말고 추상 대상(관계·역량·태도)이 올 때의 뜻을 대시오", core: "1) (유대 관계를) 구축하다, 다지다  2) (역량·태도를) 기르다, 함양하다", basic: "거친 땅을 정성껏 일구어 싹을 틔우듯 관계나 능력을 발전시키는 이미지", note: "• cultivate good relations (좋은 관계를 구축하다) / cultivate creativity (창의성을 기르다)" },
-      { id: "239", ch: "CH6", word: "meet", mission: "'만나다' 말고 경제·사회 지문에서 'meet needs/demands'의 뜻을 대시오", core: "(필요·요구·조건 등을) 충족시키다, 만족시키다 (= satisfy, fulfill)", basic: "상대방이 요구하는 기준선에 정확히 맞닿아 채워주는 이미지", note: "• meet economic and social needs (경제·사회적 수요를 충족시키다)" },
-      { id: "240", ch: "CH6", word: "challenge", mission: "'도전(+)'으로 오독하기 쉬운 challenge의 실제 독해 뉘앙스(-)와 동사 뜻을 대시오", core: "1) [명] (-) 어려움, 난제, 시련  2) [동] 의문을 제기하다, 이의를 제기하다 (= doubt, question)", basic: "긍정적 '모험'이 아니라 우리를 가로막는 벅찬 장애물이나 기존 통념에 맞서는 행위", note: "• face challenges (난제에 직면하다) / challenge the assumption (가정에 이의를 제기하다)" },
-      { id: "241", ch: "CH6", word: "factor", mission: "단순히 '요소'라고 해석하지 않고 독해 선지에서 직결해야 할 본질 뜻을 대시오", core: "원인, 요인 (= cause, determinant)", basic: "어떤 결과를 만들어내거나 사건에 직접 영향을 미치는 원동력", note: "• a major economic factor (주요 경제적 원인) / factors contributing to (~의 원인이 되는 요인들)" },
-      { id: "242", ch: "CH6", word: "while", mission: "접속사 while이 지문 속에서 수행하는 2가지 핵심 기능(≠ during)을 구분하시오", core: "1) ~하는 동안에 (시간 동시성)  2) ~인 반면에 (두 대상의 대조: whereas)", basic: "전치사 during과 구별 필수! 앞뒤 내용이 상반되면 100% '반면에'로 해석", note: "• While Tom is good at science, his brother is hopeless (대조: ~반면에)" },
-      { id: "243", ch: "CH6", word: "limit / limited", mission: "'한계'에서 파생된 'be limited to A'의 정확한 독해 치환어를 대시오", core: "A에만 국한되다, 제한되다 (= be restricted to A)", basic: "경계선(limit) 안쪽에만 가두어 그 바깥으로는 못 나가게 막는 이미지", note: "• lives are limited to the individual work (개별 작품에만 국한된다)" },
-      { id: "244", ch: "CH6", word: "free (free from / -free)", mission: "'자유로운(+)' 말고 'free from A / A-free' 구조에서의 정확한 뜻을 대시오", core: "A로부터 벗어난, A가 전혀 없는 (= without A)", basic: "부정적 요소나 구속이 떨어져 나가 없는 깨끗한 상태", note: "• free from artificial colours (인공 색소가 없는) / duty-free (면세의) / free of cost (무료의)" },
-      { id: "245", ch: "CH6", word: "plastic / plasticity", mission: "'플라스틱' 말고 뇌과학·심리 지문에서 plastic과 plasticity의 핵심 뜻을 대시오", core: "1) 유연한, 변형하기 쉬운, 가소성이 있는 (= flexible)  2) 인조의, 가짜의", basic: "딱딱하게 고정된 것이 아니라 외부 자극에 따라 모양을 바꿀 수 있는 성질", note: "• brain plasticity (뇌 가소성: 뇌가 스스로 재조직하는 유연한 능력)" },
-      { id: "246", ch: "CH6", word: "arguably", mission: "'논쟁적으로'가 아닌 필자의 주장을 강조하는 부사 arguably의 뜻을 대시오", core: "주장하건대, 거의 틀림없이, 단언컨대 (= almost certainly)", basic: "논거를 대며 충분히 주장할 수 있을 만큼 확실하다는 필자 강조 부사", note: "• arguably the best actor (거의 틀림없이 최고의 배우)" },
-      { id: "247", ch: "CH6", word: "gauge", mission: "계기판 '게이지'에서 확장된 동사 gauge의 독해 뜻을 대시오", core: "판단하다, 측정하다, 추정하다 (= measure, estimate)", basic: "눈금자로 수치나 세기를 정밀하게 재어 가늠하는 이미지", note: "• gauge the cognitive abilities (인지 능력을 측정하다) / gauge the risk (위험성을 판단하다)" },
-      { id: "248", ch: "CH6", word: "end (to this end)", mission: "'끝·종료' 말고 시험에 치명적으로 등장하는 명사 뜻과 숙어를 대시오", core: "목적, 목표 (= goal, purpose) / to this end: 이 목표를 위하여", basic: "달성하고자 하는 최종 도달점(목표) 이미지", note: "• the means to achieve desired goals, not the end in itself (그 자체가 목적이 아님)" },
-      { id: "249", ch: "CH6", word: "A survive B", mission: "전치사 없이 타동사로 쓰인 'A survive B'의 정확한 뜻을 대시오", core: "A가 B보다 더 오래 살다, 살아남아 존속하다 (= outlive)", basic: "B가 끝난 뒤에도 A가 살아남아 명맥을 잇는 이미지", note: "• hardware could survive software (하드웨어가 소프트웨어보다 더 오래 존속할 수 있다)" },
-      { id: "250", ch: "CH6", word: "clear", mission: "'분명한·투명한' 말고 동사 clear의 핵심 확장 뜻을 대시오", core: "(장애물·초목 등을) 완전히 제거하다, 치우다 (= remove entirely)", basic: "가로막고 있던 것을 말끔히 걷어내어 탁 트이게 만드는 이미지", note: "• a hurdle they want to clear (치워 버리고 싶은 장애물)" },
-      { id: "251", ch: "CH6", word: "literature", mission: "'문학' 말고 학술·논문 지문에서 단수형으로 쓰이는 핵심 뜻을 대시오", core: "(특정 분야의) 연구 문헌, 학술 자료", basic: "글로 쓰여 축적된 지식의 총체 (live by the book: 책/규칙대로 살다)", note: "• in some parts of the literature (일부 학술 문헌에서는)" },
-      { id: "252", ch: "CH6", word: "make up", mission: "'화장하다' 말고 반드시 암기할 확장 뜻 4가지를 대시오", core: "1) (거짓·이야기를) 꾸며내다  2) 화해하다  3) (손실·시간을) 보충하다  4) 구성하다", basic: "흩어진 조각을 모아 채우거나 새로 엮어 만드는 코어 이미지", note: "• make up scenarios (시나리오를 꾸며내다) / make up for the loss (손실을 보충하다)" },
-      { id: "253", ch: "CH6", word: "long (long for)", mission: "형용사 '긴'에서 확장된 동사 'long for A'의 정확한 뜻을 대시오", core: "A를 간절히 바라다, 고대하다, 열망하다 (= yearn for)", basic: "오랜 시간(long) 목을 길게 빼고 간절히 기다리는 이미지", note: "• long for a lasting peace (지속적인 평화를 간절히 열망하다)" },
-      { id: "254", ch: "CH6", word: "competition", mission: "'경쟁·대회' 말고 최근 평가원에서 자주 출제되는 사람·집단 뜻을 대시오", core: "경쟁자, 경쟁 상대 (= competitor, rival)", basic: "경쟁 행위 자체에서 '경쟁하는 상대방'으로 의미 확장", note: "• the competition responded by opening on Saturdays (경쟁업체들이 토요일 개장으로 대응했다)" },
-      { id: "255", ch: "CH6", word: "trunk", mission: "'트렁크·코끼리 코' 말고 전문 지식·생물 지문 속 확장 뜻 2가지를 대시오", core: "1) (사람·동물의) 몸통  2) (나무의) 굵은 줄기", basic: "사물이나 생명체의 중심이 되는 굵은 기둥 이미지", note: "• tree trunks (나무 줄기) / without bipedalism, use the trunk (몸통을 사용하다)" },
-      { id: "256", ch: "CH6", word: "mad (like mad)", mission: "'화난·미친' 말고 긍정·부정 문맥 모두에서 쓰이는 강조 확장 뜻을 대시오", core: "맹렬한, 열광적인, 무모한 / like mad: 미친 듯이, 맹렬하게", basic: "이성의 통제를 벗어나 폭발적으로 몰아치는 에너지 이미지", note: "• photosynthesize like mad (맹렬히 광합성을 하다) / mad chase (무모한 추구)" },
-      { id: "257", ch: "CH6", word: "modest", mission: "'겸손한'보다 지문에서 훨씬 더 자주 쓰이는 첫 번째 핵심 뜻을 대시오", core: "크지 않은, 대단하지 않은, 보통의, 적당한 (not very large)", basic: "과시하지 않고 자그마하게 자리 잡은 소박한 규모 이미지", note: "• prices remained modest (가격이 그리 높지 않았다) / modest in effect size (효과 크기가 별로 크지 않은)" },
-      { id: "258", ch: "CH6", word: "local / localize", mission: "'지역의'를 넘어 평가원 핵심 코어 이미지와 동사 localize를 대시오", core: "local: 국지적인, 특정 영역에 한정된 / localize: 국한시키다, 제한하다 (= restrict)", basic: "전체(whole)가 아니라 '특정한 한 구역(particular area)'에만 갇혀 있는 이미지", note: "• localized brain damage (국지적 뇌 손상) / creativity is localized to ~ (창의성이 특정 영역에 국한되다)" },
-      { id: "259", ch: "CH6", word: "room", mission: "'방' 말고 불가산 명사로 추상 지문에서 쓰이는 핵심 뜻을 대시오", core: "여지, 가능성 (= possibility, scope)", basic: "무언가가 들어설 수 있는 비어 있는 공간 이미지", note: "• room for different interpretations (다른 해석의 여지) / leaves no room for (여지를 남기지 않다)" },
-      { id: "260", ch: "CH6", word: "way (adv.)", mission: "명사 '길·방법'이 아니라 수식어와 함께 부사로 쓰일 때의 뜻을 대시오", core: "아주 멀리, 큰 차이로, 훨씬 (= very, far)", basic: "길게 뻗어나간 거리만큼 정도 차이가 압도적으로 큼을 강조", note: "• go way beyond (훨씬 넘어서다) / way ahead of (훨씬 앞질러)" },
-      { id: "261", ch: "CH6", word: "earthly / worldly", mission: "'지구·세상'에서 확장된 earthly와 worldly의 핵심 뜻을 대시오", core: "세속적인, 현세의, 현실 세계의 (↔ spiritual, metaphysical 형이상학적)", basic: "하늘이나 추상적 관념이 아닌 '인간이 발 딛고 사는 현실 세상'의 이미지", note: "• earthly immortality (세속적 불멸) / worldly success (세속적 성공)" },
-      { id: "262", ch: "CH6", word: "fashion", mission: "'패션·유행' 말고 문맥상 '방식'과 동사 fashion의 뜻을 대시오", core: "1) [명] 방식, 방법 (in an orderly fashion)  2) [동] 형성하다, 만들다 (= form, make)", basic: "손으로 빚어 특정한 모양이나 스타일을 만들어내는 이미지", note: "• old-fashioned (구식의) / fashion the spear (창을 만들다)" },
-      { id: "263", ch: "CH6", word: "ground", mission: "'땅·지면'에서 확장된 동사 ground의 뜻과 명사 '근거' 이미지를 대시오", core: "v. ~에 근거를 두다, 기반을 두다 (grounds = 근거, 이유)", basic: "건물이 흔들리지 않도록 단단한 땅바닥(ground) 위에 기초를 세우는 이미지", note: "• firmly grounded in scientific fact (과학적 사실에 확고히 근거를 둔)" },
-      { id: "264", ch: "CH6", word: "define / defining", mission: "'정의하다'에서 확장된 형용사 defining의 평가원 핵심 뜻을 대시오", core: "결정적인, 가장 중요한, 본질을 규정하는 (= crucial, decisive)", basic: "그 대상의 정체성을 딱 규정지어 주는 가장 핵심적인 순간·특징 이미지", note: "• defining feature (본질적 특징) / defining moments (결정적인 순간들)" },
-      { id: "265", ch: "CH6", word: "tell (tell A apart / tell A from B)", mission: "'말하다·알리다' 말고 독해 킬러 확장 뜻 2가지를 대시오", core: "1) 구별하다, 식별하다 (tell them apart)  2) 알다, 판단하다", basic: "말로 정확히 짚어낼 수 있을 만큼 차이를 분별해 내는 이미지", note: "• our brains can't tell them apart (우리 뇌는 그것들을 분간할 수 없다)" },
-      { id: "266", ch: "CH6", word: "arm / arms", mission: "'팔' 말고 동사 arm과 복수 명사 arms의 확장 뜻을 대시오", core: "1) [동] 무장시키다, 갖추게 하다 (armed with)  2) [명] 무기 (arms race: 군비 경쟁)", basic: "맨손이 아니라 손(팔)에 강력한 도구나 무기를 쥐여주는 이미지", note: "• armed with all the facts (모든 사실로 무장된) / an arms race (무기 경쟁)" },
+      { id: "223", ch: "CH6", word: "manner / manners", mission: "단수 manner와 복수 manners의 의미 차이를 구분하시오", core: "manner: 방식, 태도 / manners: 예절, 예의범절", basic: "in this manner (이런 방식으로) / bad manners (나쁜 예절)", note: "• 복수형 s가 붙으면 예의범절로 뜻이 고정됨" },
+      { id: "224", ch: "CH6", word: "thing / things", mission: "복수형 things가 지문에서 막연히 쓰일 때의 정확한 속뜻을 대시오", core: "상황, 형편, 사태 (= situation, circumstances)", basic: "when things are going well: 상황이 잘 풀릴 때", note: "• '물건들'로 직역하면 문맥이 막히는 대표 어휘" },
+      { id: "225", ch: "CH6", word: "in someone's shoes", mission: "관용구 'put yourself in someone's shoes'의 뜻을 대시오", core: "다른 사람의 입장이 되어보다, 역지사지하다", basic: "남의 신발을 신어보며 그 사람의 처지를 이해하는 비유", note: "• 공감(empathy) 지문 단골 관용 표현" },
+      { id: "226", ch: "CH6", word: "tackle", mission: "'태클하다' 말고 문제·과제가 목적어로 올 때의 뜻을 대시오", core: "(어려운 문제를) 다루다, 해결하려고 맞서다 (= address, deal with)", basic: "tackle the problem: 문제에 정면으로 맞서 해결하다", note: "• address / deal with / handle과 동의어" },
+      { id: "227", ch: "CH6", word: "coin", mission: "'동전' 말고 동사로 용어·표현이 목적어일 때의 뜻을 대시오", core: "(신조어·용어를) 처음으로 만들어 내다", basic: "coin the term: 그 용어를 처음으로 창조해 내다", note: "• 주화를 주조하듯 새 말을 찍어내는 이미지" },
+      { id: "228", ch: "CH6", word: "pay (pay for)", mission: "'돈을 내다'에서 확장된 비유적 속뜻을 대시오", core: "(무언가를 얻기 위해) 대가를 치르다, 희생하다", basic: "pay for accuracy with daytime vision: 주간 시력으로 정확성의 대가를 치르다", note: "• 등가교환·트레이드오프(trade-off) 시그널" },
+      { id: "229", ch: "CH6", word: "mirror", mission: "'거울'에서 확장된 동사 mirror의 독해 뜻을 대시오", core: "(그대로) 반영하다, 비추어 보여주다 (= reflect)", basic: "mirror the emotional state: 감정 상태를 그대로 반영하다", note: "• reflect와 완벽히 동일한 인과/반영 구조" },
+      { id: "230", ch: "CH6", word: "secondary", mission: "'두 번째의'가 지문 속에서 갖는 가치 판단 속뜻을 대시오", core: "부차적인, 덜 중요한 (↔ primary: 핵심적인)", basic: "of secondary importance: 부차적인 중요성뿐인", note: "• 우선순위 비교에서 밀려나는 개념" },
+      { id: "231", ch: "CH6", word: "increasingly", mission: "독해에서 추세·변화를 나타내는 부사 increasingly의 뜻을 대시오", core: "점점 더, 갈수록 (= more and more)", basic: "increasingly unrealistic: 점점 더 비현실적인", note: "• 과거에서 현재로 심화되는 변화 추세 시그널" },
+      { id: "232", ch: "CH6", word: "party", mission: "'파티' 말고 법·정치·협상 지문 속 다의어 2가지를 대시오", core: "1) (계약·분쟁의) 당사자  2) 정당", basic: "each party (각 당사자) / third party (제3자)", note: "• 사교 모임이 아니라 이해관계자 집단을 지칭" },
+      { id: "233", ch: "CH6", word: "beyond", mission: "'~저편에'가 추상적 한계 문맥에 쓰일 때의 뜻을 대시오", core: "~을 넘어서는, 초월하는, ~의 범위를 벗어난", basic: "go beyond the input: 입력된 정보를 넘어서다", note: "• 한계 돌파(+) 또는 이해 불가(beyond control) 문맥 판별" },
+      { id: "234", ch: "CH6", word: "the very", mission: "'매우' 말고 명사 바로 앞에서 쓰이는 강조 형용사 뜻을 대시오", core: "바로 그 (명사를 극도로 강조)", basic: "the very features: 바로 그 특징들", note: "• 부사 very와 달리 관사 the 뒤에서 명사를 직접 수식" },
+      { id: "235", ch: "CH6", word: "pale", mission: "'창백한' 말고 비교·평가 문맥에서의 방향성(-)과 뜻을 대시오", core: "초라한, 어설픈, 보잘것없는 (-)", basic: "a pale imitation: 어설프고 초라한 모방품", note: "• pale in comparison: 비교해 보니 초라해지다" },
+      { id: "236", ch: "CH6", word: "the press", mission: "'누르다' 말고 정관사 the와 함께 쓰이는 명사 뜻을 대시오", core: "언론, 신문, 출판계 (= media)", basic: "freedom of the press: 언론의 자유", note: "• 인쇄기에서 출발해 언론 전반을 의미" },
+      { id: "237", ch: "CH6", word: "life", mission: "'삶·인생' 말고 생물학·과학 지문 속 본질 뜻을 대시오", core: "생명, 생명체", basic: "What is life?: 생명체란 무엇인가?", note: "• 생물 지문에서 유기체·생명 현상 자체를 지칭" },
+      { id: "238", ch: "CH6", word: "cultivate", mission: "'땅을 경작하다'에서 확장된 추상 동사 뜻을 대시오", core: "(능력·관계·창의성을) 기르다, 함양하다, 발전시키다", basic: "cultivate creativity: 창의성을 길러내다", note: "• 농작물 키우듯 정성 들여 능력을 배양하는 이미지" },
+      { id: "239", ch: "CH6", word: "meet", mission: "'만나다' 말고 요구·기준·조건이 목적어일 때의 뜻을 대시오", core: "(요구·기준·수요를) 충족시키다, 만족시키다 (= satisfy)", basic: "meet economic needs: 경제적 요구를 충족시키다", note: "• 독해 빈출 1순위 다의어 동사" },
+      { id: "240", ch: "CH6", word: "challenge", mission: "'도전하다' 말고 통념·가정이 목적어일 때의 방향성을 대시오", core: "이의를 제기하다, 의문을 품다, 반박하다 (= question)", basic: "challenge the assumption: 그 가정에 정면으로 이의를 제기하다", note: "• 기존 통념을 뒤집는 반전 시그널" },
+      { id: "241", ch: "CH6", word: "factor", mission: "원인·결과 분석 지문에서 factor의 핵심 뜻을 대시오", core: "요인, 원인 (= cause, element)", basic: "a key factor: 핵심적인 원인·요인", note: "• 현상을 일으키는 구성 변수" },
+      { id: "242", ch: "CH6", word: "while", mission: "'~하는 동안' 말고 평가원 독해에서 80% 이상 쓰이는 접속사 뜻을 대시오", core: "~인 반면에, ~이지만 (대조·양보 ➔ 주절이 핵심!)", basic: "While A, B: A이긴 하지만 정작 중요한 건 B다", note: "• 문두 While절은 양보, 주절이 필자의 진짜 주장" },
+      { id: "243", ch: "CH6", word: "be limited to", mission: "범위를 좁히는 수동 숙어 'be limited to A'의 뜻을 대시오", core: "A에만 국한되다, 한정되다 (= be confined to)", basic: "not limited to A: A에만 국한되지 않고 더 넓다", note: "• 범위의 한정/확장 시그널" },
+      { id: "244", ch: "CH6", word: "free of / from", mission: "'자유로운'이 아니라 뒤에 명사가 올 때의 정확한 뜻을 대시오", core: "~이 전혀 없는, ~에서 벗어난 (= without)", basic: "free of cost: 비용이 전혀 없는", note: "• pain-free, sugar-free와 같은 결핍·배제 이미지" },
+      { id: "245", ch: "CH6", word: "plasticity", mission: "플라스틱의 본질에서 나온 뇌과학·심리학 키워드 뜻을 대시오", core: "가소성, 유연성 (환경에 따라 변형·적응할 수 있는 성질)", basic: "brain plasticity: 뇌의 가소성(변화 가능성)", note: "• 고정됨(rigidity) ↔ 유연하게 변함(plasticity)" },
+      { id: "246", ch: "CH6", word: "arguably", mission: "'논쟁적으로'가 아닌 평가원 독해 속 정확한 부사 뜻을 대시오", core: "거의 틀림없이, 주장하건대 (강한 확신 시그널!)", basic: "Animals arguably make art: 동물은 거의 틀림없이 예술을 만든다", note: "• 논거를 대어 입증할 수 있을 만큼 확실하다는 뉘앙스" },
+      { id: "247", ch: "CH6", word: "gauge", mission: "계기판(gauge)에서 확장된 동사 뜻을 대시오", core: "(정확히) 측정하다, 판단하다, 가늠하다 (= measure)", basic: "gauge cognitive abilities: 인지 능력을 측정·판단하다", note: "• 눈금으로 재듯 정밀하게 파악하는 동사" },
+      { id: "248", ch: "CH6", word: "to that end", mission: "end가 '목적·목표'로 쓰이는 연결 표현 뜻을 대시오", core: "그 목표를 달성하기 위해서 (= for that purpose)", basic: "앞 문장의 목표(end)를 받아 수단을 제시하는 연결어", note: "• ends(목적) ↔ means(수단) 대립쌍 필수 암기" },
+      { id: "249", ch: "CH6", word: "survive (타동사)", mission: "'살아남다' 말고 타동사로 목적어를 취할 때의 뜻을 대시오", core: "~보다 더 오래 살아남다, 더 오래 존속하다", basic: "Hardware could survive software: 하드웨어가 소프트웨어보다 오래 존속함", note: "• A survive B ➔ A가 B보다 수명이 길다" },
+      { id: "250", ch: "CH6", word: "clear", mission: "'맑은' 말고 동사로 장애물·식물이 목적어일 때의 뜻을 대시오", core: "완전히 없애다, 제거하다, 치우다 (= remove)", basic: "clear woody vegetation: 우거진 초목을 제거하다", note: "• 공간을 깨끗이 비워내는 본질 이미지" },
+      { id: "251", ch: "CH6", word: "literature", mission: "'문학 작품' 말고 학술·연구 지문 속 다의어 뜻을 대시오", core: "학술 문헌, 기존 연구 자료들", basic: "in the literature: 학계 문헌에서, 기존 연구에서는", note: "• 과학·사회 지문에서 literature는 99% '학술 문헌'" },
+      { id: "252", ch: "CH6", word: "make up for", mission: "결핍·차이를 채우는 3단어 숙어 뜻을 대시오", core: "(부족분·손실을) 보충하다, 메우다, 보상하다 (= compensate for)", basic: "make up for the difference: 그 차이를 메우다", note: "• make up(구성하다·화장하다·지어내다)와 구별" },
+      { id: "253", ch: "CH6", word: "long for", mission: "'긴'이 아니라 동사 long이 전치사 for와 쓰일 때의 뜻을 대시오", core: "간절히 바라다, 갈망하다, 고대하다 (= yearn for)", basic: "long for intelligence: 지성을 간절히 갈망하다", note: "• 명사 longing: 간절한 갈망" },
+      { id: "254", ch: "CH6", word: "the competition", mission: "'경쟁' 말고 경제·비즈니스 지문에서 사람/집단을 가리키는 뜻을 대시오", core: "경쟁업체, 경쟁자들 (= competitors)", basic: "the competition responded: 경쟁업체가 대응했다", note: "• 추상명사가 구체적 행위자(경쟁사)로 쓰인 경우" },
+      { id: "255", ch: "CH6", word: "trunk", mission: "'트렁크' 말고 생물·식물 지문 속 핵심 뜻을 대시오", core: "나무 줄기, (사람·동물의) 몸통, 코끼리 코", basic: "tree trunks: 나무의 굵은 줄기", note: "• 중심 기둥이 되는 몸체 이미지" },
+      { id: "256", ch: "CH6", word: "like mad", mission: "관용 부사구 'like mad'의 뜻을 대시오", core: "미친 듯이, 맹렬히, 필사적으로 (= intensely)", basic: "photosynthesize like mad: 맹렬히 광합성을 하다", note: "• 강도가 매우 높음을 강조하는 표현" },
+      { id: "257", ch: "CH6", word: "modest", mission: "'겸손한' 말고 수량·가격·성과에 쓰일 때의 뜻을 대시오", core: "크지 않은, 적당한, 소박한, 보통의", basic: "modest prices (적당한 가격) / modest success (소소한 성공)", note: "• 지나치게 크지 않고 알맞은 수준" },
+      { id: "258", ch: "CH6", word: "localize", mission: "local에서 파생된 동사 localize의 과학·뇌과학 뜻을 대시오", core: "특정 영역에 국한시키다, 국지화하다", basic: "localized to a specific brain region: 특정 뇌 영역에 국한된", note: "• 전체에 퍼짐(distributed) ↔ 한 곳에 집중됨(localized)" },
+      { id: "259", ch: "CH6", word: "room", mission: "'방' 말고 셀 수 없는 명사로 쓰일 때의 다의어 뜻을 대시오", core: "여지, 가능성, 공간 (= space, scope)", basic: "room for improvement: 개선의 여지", note: "• 관사 a 없이 불가산으로 쓰이면 '여지/공간'" },
+      { id: "260", ch: "CH6", word: "way (부사)", mission: "'길·방식' 말고 비교급·전치사 앞에서 쓰이는 부사 뜻을 대시오", core: "훨씬, 아주, 대단히 (= far, much)", basic: "way beyond: 훨씬 넘어서는 / way better: 훨씬 더 나은", note: "• 정도를 극도로 강조하는 부사 용법" },
+      { id: "261", ch: "CH6", word: "worldly", mission: "world에 -ly가 붙은 형용사 worldly의 뜻을 대시오", core: "세속적인, 현세의, 물질적인 (↔ spiritual, metaphysical)", basic: "worldly realities: 세속적이고 현실적인 실재", note: "• 철학·종교 지문에서 정신적/형이상학적 세계와 대조" },
+      { id: "262", ch: "CH6", word: "fashion", mission: "'유행·패션' 말고 동사로 쓰일 때의 다의어 뜻을 대시오", core: "(손으로) 만들다, 형성하다, 빚어내다 (= shape, make)", basic: "fashion the spear: 창을 만들어 내다", note: "• 명사 '방식(in this fashion)' 뜻까지 함께 암기" },
+      { id: "263", ch: "CH6", word: "ground", mission: "'땅' 말고 동사 ground와 복수형 grounds의 뜻을 대시오", core: "[동] 근거를 두다, 기반을 두다 / [복수명사] 근거, 이유", basic: "ground us in shared reality: 공유된 현실에 근거를 두게 하다", note: "• 발 딛고 서는 땅 ➔ 논리적 근거·기반" },
+      { id: "264", ch: "CH6", word: "defining", mission: "define에서 파생된 형용사 defining의 뜻을 대시오", core: "결정적인, 본질을 규정하는, 가장 중요한 (= decisive)", basic: "defining moment: 역사의 흐름을 바꾼 결정적 순간", note: "• 대상의 정체성을 딱 규정지어 주는 핵심 특성" },
+      { id: "265", ch: "CH6", word: "tell A apart", mission: "'말하다'가 아닌 구별 동사 tell의 핵심 숙어 뜻을 대시오", core: "A들을 구별하다, 분간하다 (= distinguish)", basic: "can't tell them apart: 그것들을 도저히 분간할 수 없다", note: "• tell A from B (A와 B를 구별하다) 동일 구조" },
+      { id: "266", ch: "CH6", word: "arm / arms", mission: "'팔' 말고 복수형 arms와 동사 arm의 뜻을 대시오", core: "arms: 무기, 병기 / arm: 무장시키다, 갖추게 하다", basic: "armed with capital: 자본으로 무장된", note: "• disarm: 무장 해제하다" },
 
-      // === CH.07 이걸 외워? (267~286) ===
-      { id: "267", ch: "CH7", word: "seal", mission: "'봉인하다' 외에 평가원 기출 속뜻 2가지(명사·동사)를 대시오", core: "1) [명] 바다표범, 물개  2) [동] 확정하다, 결정하다", basic: "봉인하다, 봉인·인장 (평가원은 유독 바다표범을 좋아함)", note: "• We seal our own doom (우리는 우리 자신의 파멸을 확정한다)" },
-      { id: "268", ch: "CH7", word: "anecdote", mission: "지문에서 'anecdotal evidence'가 뜰 때의 핵심 뜻을 대시오", core: "일화, 개인적 이야기 (과학적 통계가 아닌 '단순한 일화적 증거')", basic: "단순 암기 필수 어휘 (mere anecdote = 단순한 일화에 불과함)", note: "• 과학적 실험 데이터(empirical data)와 대조되는 개인 경험담" },
-      { id: "269", ch: "CH7", word: "shiver", mission: "추위나 두려움 상황에서 쓰이는 동사/명사 뜻을 대시오", core: "(추위·두려움 등으로) 몸을 떨다 / [명] 떨림", basic: "단순 암기 (stand outside shivering: 밖에서 떨며 서 있다)", note: "• 호주 원주민 추위 적응 기출 지문 등 빈출" },
-      { id: "270", ch: "CH7", word: "better off (vs well off)", mission: "비교급 관용구 'better off'의 방향성(+)과 유사 표현을 대시오", core: "형편이 더 나은, 더 잘사는, 더 행복한 (+) (well off: 부유한)", basic: "pay off (보상을 주다)와 형태 구별 필수", note: "• Would one not then be better off without it? (그게 없는 편이 더 낫지 않을까?)" },
-      { id: "271", ch: "CH7", word: "payoff", mission: "동사 pay off에서 파생된 명사 payoff의 뜻을 대시오", core: "보상, 이점, 이득, 성과 (= reward, benefit)", basic: "행동이나 투자의 결과로 돌아오는 실질적 보상", note: "• short-term payoff (단기적 이득) / learning payoff (배움으로 얻는 이득)" },
-      { id: "272", ch: "CH7", word: "layperson (laypeople)", mission: "각주 없이 출제되기 시작한 이 명사의 뜻과 반의어를 대시오", core: "비전문가, 문외한 (↔ expert, specialist)", basic: "전문적인 훈련이나 자격이 없는 일반인 (복수형: laypeople / laypersons)", note: "• critics and laypeople alike (비평가와 비전문가 모두 똑같이)" },
-      { id: "273", ch: "CH7", word: "comfort zone", mission: "독해에서 'comfort zone'이 지니는 상징적 이미지(= autopilot)를 대시오", core: "안락 구역 = 변화·혁신 없이 가만히 안주해도 편한 곳 (= autopilot)", basic: "안전하고 통제 가능하다고 느끼는 영역 (성장을 위해 벗어나야 할 곳)", note: "• get out of our comfort zone (성장하려면 안락한 지역에서 벗어나야 한다)" },
-      { id: "274", ch: "CH7", word: "the last thing", mission: "'마지막 것'이 아니라 독해에서 반드시 의역해야 할 부정 강조 뜻을 대시오", core: "가장 원하지 않는 것, 결코 ~하고 싶지 않은 것 (강한 부정!)", basic: "우선순위 맨 꼴찌 ➔ 절대 하기 싫은 것", note: "• The last thing I wanted was to upset you (널 화나게 하는 건 내가 절대 원치 않았던 것)" },
-      { id: "275", ch: "CH7", word: "analogy / analog", mission: "analogy의 뜻과 'analog ↔ digital' 코어 이미지를 대시오", core: "analogy: 비유, 유추, 유사점 / analog: 유사한 (정확히 똑같진 않음!)", basic: "digital(정확한 수치) ↔ analog(비슷하게 본뜬 유사성)", note: "• draw an analogy between A and B (A와 B 사이의 유사점을 끌어내다)" },
-      { id: "276", ch: "CH7", word: "natural selection", mission: "찰스 다윈 진화론 핵심 개념인 'natural selection'의 독해 코드를 대시오", core: "자연선택 (= 적자생존, 환경에 가장 잘 적응한 개체가 살아남아 유전)", basic: "타고난·선천적(inherited) 형질이 생존과 번식을 통해 선택되는 과정", note: "• 평가원 생물·심리 지문에서 '인간 본능이 타고난 이유'를 설명할 때 1순위 등장" },
-      { id: "277", ch: "CH7", word: "hardwire", mission: "'회로를 고정시키다'에서 확장된 생물·심리 지문 속 상징 뜻을 대시오", core: "타고난, 내재된, 유전적으로 고정된 (= genetically preprogrammed, innate)", basic: "컴퓨터에 영구히 박혀 바꿀 수 없는 회로처럼 '타고 태어남'", note: "• hardwired into our biology (우리의 생물학적 본성에 타고나 고정되어 있다)" },
-      { id: "278", ch: "CH7", word: "ratio (ratio of A to B)", mission: "수치 지문에서 'ratio of A to B'의 분수 도식을 정확히 대시오", core: "B에 대한 A의 비율 = A / B (분자 A, 분모 B)", basic: "두 수량 사이의 상대적 비·비율", note: "• ratio of brain size to body size (몸 크기에 대한 뇌 크기의 비율 = 뇌/몸)" },
-      { id: "279", ch: "CH7", word: "diabetes", mission: "평가원 의학·건강 지문에 유독 자주 등장하는 이 질병 명사를 대시오", core: "당뇨병", basic: "단순 암기 필수 의학 어휘 (Type II diabetes: 제2형 당뇨병)", note: "• obesity(비만), heart disease(심장병)와 함께 건강 지문 3대장" },
-      { id: "280", ch: "CH7", word: "patent", mission: "copyright(저작권)와 함께 지재권 지문에 빈출되는 patent의 뜻을 대시오", core: "1) [명] 특허(증)  2) [동] 특허를 획득하다  3) [형] 특허의", basic: "발명품에 대한 독점적 권리 (intellectual property rights: 지적 재산권)", note: "• patent protection (특허 보호) / a patent was granted (특허권이 부여되었다)" },
-      { id: "281", ch: "CH7", word: "manifest / manifestation", mission: "manifest의 뜻과 'A is a manifestation of B'의 인과 방향을 대시오", core: "나타내다, 명백한 / A is a manifestation of B: A는 B의 징후·발현 (B ➔ A)", basic: "속에 있던 원인 B가 겉으로 뚜렷한 증상·현상 A로 드러나 보임", note: "• physical form is a manifestation of nonphysical self (내면 B ➔ 신체 형태 A)" },
-      { id: "282", ch: "CH7", word: "incompatible", mission: "부정접두사 in-이 붙은 incompatible의 뜻과 대표 연어를 대시오", core: "양립할 수 없는, 서로 맞지 않는 (mutually incompatible: 서로 양립 불가한)", basic: "compatible(양립 가능한, 호환되는)의 반의어", note: "• incompatible goals (서로 양립할 수 없는 목표들)" },
-      { id: "283", ch: "CH7", word: "indispensable (vs dispensable)", mission: "dispense 어근에서 나온 indispensable과 dispensable의 뜻을 대시오", core: "indispensable: 없어서는 안 될, 필수적인 (= essential) ↔ dispensable: 없어도 되는", basic: "dispense with(~없이 지내다) ➔ in-(불가능) = 절대 없으면 안 되는!", note: "• an indispensable part of our lives (우리 삶에 없어서는 안 되는 부분)" },
-      { id: "284", ch: "CH7", word: "outdated", mission: "기술·정보·제도 지문에 빈출되는 outdated의 뜻을 대시오", core: "구식이 된, 시대에 뒤떨어진 (= obsolete, old-fashioned)", basic: "날짜(date)가 지나 바깥(out)으로 밀려난 이미지", note: "• information could become outdated in a matter of moments (순식간에 구식이 되다)" },
-      { id: "285", ch: "CH7", word: "perplex / perplexed", mission: "perplex의 뜻과 바로 치환할 수 있는 쉬운 동의어를 대시오", core: "당혹하게 하다, 혼란스럽게 하다 (= confuse) / perplexed: 당황한", basic: "이해가 안 되거나 어려워서 머릿속이 엉켜 혼란스러운 상태", note: "• Perplexed, she looked at the ceiling (당황한 채 그녀는 천장을 보았다)" },
-      { id: "286", ch: "CH7", word: "persevere (vs preserve)", mission: "철자 착시어 preserve와 구별하여 persevere의 정확한 뜻을 대시오", core: "persevere: 끝까지 참다, 인내하다, 포기하지 않고 계속하다 (≠ preserve: 보존하다)", basic: "perseverance: 인내심, 끈기 (keep trying and do not give up)", note: "• preserve(보존하다)와 철자 착시 현상 1순위 주의!" },
-      { id: "287", ch: "CH7", word: "double-edged sword", mission: "'양날의 검'이 독해 지문에서 나타내는 방향성(+/-)과 동의어를 대시오", core: "(+) 장점과 (-) 단점이 공존하는 양면적인 것 (= mixed, two-edged sword)", basic: "양쪽 날이 모두 날카로워 득이 되기도 하고 해가 되기도 하는 이미지", note: "• Minimum wage is a double-edged sword (최저 임금제는 장단점을 모두 갖고 있다)" },
-      { id: "288", ch: "CH7", word: "authenticate / authentic", mission: "권위·진품 어근에서 나온 authenticate, authentic, authenticity의 뜻을 대시오", core: "authenticate: 진짜임을 증명하다 / authentic: 진짜의, 진품의 / authenticity: 진짜임", basic: "가짜가 아닌 원조·진품임을 권위 있게 입증하는 이미지", note: "• The letter has been authenticated by handwriting experts (필체 전문가가 진짜임을 밝힘)" },
-      { id: "289", ch: "CH7", word: "tyrant / tyranny", mission: "정치·철학 지문에 빈출되는 tyrant와 추상명사 tyranny의 방향성(-)을 대시오", core: "tyrant: 폭군, 독재자 / tyranny: 압제, 폭압, 횡포, 전제 정치 (-)", basic: "권력을 독점해 남을 억압하는 강압적 지배 (-)", note: "• the tyranny of defining other people (다른 사람을 마음대로 규정하려는 횡포)" },
-      { id: "290", ch: "CH7", word: "milestone", mission: "'이정표'의 추상적 뜻과 'A is the milestone of B'의 관계를 대시오", core: "역사·발달상의 중요한 사건·순간 (A is the milestone of B ➔ A를 통해 B를 알 수 있음)", basic: "길가에 세워진 거리 표시 돌(이정표)처럼 결정적 단계를 보여주는 사건", note: "• motor accomplishments are milestones of development (운동 성취는 발달의 중요한 이정표)" },
-      { id: "291", ch: "CH7", word: "cornerstone", mission: "'주춧돌·초석'이 소재 A와 B 사이에서 만드는 인과 화살표 방향을 대시오", core: "A is the cornerstone for/of B: A가 B의 근간·초석이 되다 (A ➔ B 인과관계!)", basic: "건물 모퉁이를 지탱하는 가장 핵심적인 기초 돌(초석)", note: "• Knowledge: A Cornerstone for Cognitive Activities (지식 A ➔ 인지 활동 B의 초석)" },
-      { id: "292", ch: "CH7", word: "peasant", mission: "역사·사회·경제 지문에 단골로 등장하는 계층 명사 peasant의 뜻을 대시오", core: "소작농, 소농, 소작인, 농부", basic: "단순 암기 필수 어휘 (craftsmen: 기술자들과 대조되어 빈출)", note: "• an isolated village of peasants (고립된 소작농 마을)" },
-      { id: "293", ch: "CH7", word: "quest", mission: "명사·동사 quest의 정확한 뜻과 대표 전치사 결합을 대시오", core: "[명] 탐구, 탐색, 추구 / [동] 탐구하다, 탐색하다 (quest for ~: ~에 대한 추구)", basic: "목표나 진리를 찾아 떠나는 긴 여정과 탐색", note: "• the quest for knowledge (지식 탐구) / in the quest for energy security (에너지 안보 추구)" },
-      { id: "294", ch: "CH7", word: "fluctuate / fluctuation", mission: "과학·경제 그래프 지문 필수 어휘 fluctuate와 명사 fluctuation의 뜻을 대시오", core: "fluctuate: 오르내리다, 불규칙하게 변동하다 / fluctuation: 변동, 동요", basic: "파도처럼 위아래로 불규칙하게 크게 출렁이는 이미지", note: "• fluctuate dramatically across years (여러 해에 걸쳐 극적으로 변동하다)" },
-      { id: "295", ch: "CH7", word: "indigenous", mission: "외래종·이주민과 대립하는 핵심 형용사 indigenous의 뜻을 대시오", core: "토착의, 원산의, 현지의 (외부에서 들어온 게 아니라 원래 그 땅에 살던)", basic: "indigenous people (원주민, 토착민) / indigenous to A (A가 원산지인)", note: "• Blueberries are indigenous to America (블루베리는 아메리카의 토착종이다)" },
-      { id: "296", ch: "CH7", word: "symmetry / asymmetry", mission: "예술·생물 지문 단골 대립쌍 symmetry와 asymmetry의 뜻을 대시오", core: "symmetry: 대칭, 균형 ↔ asymmetry: 비대칭, 불균형", basic: "접두사 a-(부정)가 붙어 정반대 뜻인 '비대칭·불균형'이 됨", note: "• This asymmetry translates into ~ (이러한 불균형은 ~로 해석된다)" },
-      { id: "297", ch: "CH7", word: "coverage", mission: "동사 cover('다루다')에서 확장된 명사 coverage의 평가원 핵심 뜻을 대시오", core: "1) (언론·뉴스의) 보도, 방송, 취재  2) 적용 범위", basic: "어떤 사건을 TV·신문에서 비중 있게 '다루는' 이미지에서 언론 보도로 확장", note: "• major news coverage (주요 뉴스 보도) / Media coverage of sports (스포츠 미디어 보도)" },
-      { id: "298", ch: "CH7", word: "self-contained", mission: "'자기가 포함된'으로 오독 금지! self-contained의 실제 뜻과 동의어를 대시오", core: "자족적인, 자립하는, 외부와 분리되어 독립적인 (= independent)", basic: "외부의 도움이나 자원 없이 자기 스스로 완결되어 분리된 상태", note: "• self-contained from surrounding nature (주변 자연으로부터 분리된·독립적인)" },
-      { id: "299", ch: "CH7", word: "lest", mission: "접속사 lest의 뜻과 문장 속 논리 기능('in order to의 부정형')을 대시오", core: "~하지 않도록, ~할까 봐 (= for fear that, in order not to)", basic: "부정적 결과가 벌어지는 것을 막기 위한 목적·감정의 원인 접속사", note: "• Stable patterns are necessary lest we live in chaos (혼란 속에 살지 않기 위해)" },
-      { id: "300", ch: "CH7", word: "conventional wisdom", mission: "독해 지문에 'conventional wisdom'이 뜰 때의 뜻과 글의 전개 패턴을 대시오", core: "일반 통념, 속된 지혜 (➔ 많은 글에서 뒤집히지만, 속단은 금물!)", basic: "대중이 오랫동안 널리 믿어왔으나 면밀히 따져보면 의심스러운 믿음", note: "• challenged conventional wisdom (사회적 통념에 이의를 제기했다)" },
-      { id: "301", ch: "CH7", word: "pitfall", mission: "정책·알고리즘 지문에 빈출되는 명사 pitfall의 뜻을 대시오", core: "(눈에 잘 안 띄는) 위험, 곤란, 함정", basic: "길바닥에 파놓아 빠지기 쉬운 구덩이(pit) 함정 이미지", note: "• escape the pitfalls of degenerative politics (퇴행적 정치의 함정을 피하다)" },
-      { id: "302", ch: "CH7", word: "aggravate", mission: "부정적 상황을 더 나쁘게 만드는 동사 aggravate의 뜻과 동의어를 대시오", core: "악화시키다, 가중시키다 (= compound, worsen)", basic: "이미 안 좋은 문제나 증상을 더 무겁고 심각하게 만드는 마이너스(-) 동사", note: "• Pollution can aggravate asthma (공해가 천식을 악화시킬 수 있다)" },
-      { id: "303", ch: "CH7", word: "unaided eye", mission: "과학 지문에 출제되는 표현 'unaided eye'의 뜻을 대시오", core: "육안 (현미경·망원경 등 도구의 도움을 받지 않은 맨눈)", basic: "aid(도움)를 받지 않은(un-) 순수한 눈", note: "• too minute for the unaided eye to perceive (육안으로 지각하기에 너무 미세한)" },
-      { id: "304", ch: "CH7", word: "naked eye", mission: "'벌거벗은 눈'으로 직역 금지! 'naked eye'의 정확한 뜻을 대시오", core: "육안 (= unaided eye, 장비의 도움 없는 맨눈)", basic: "망원경이나 현미경 같은 기구를 끼지 않은 그대로의 눈", note: "• invisible to the naked eye (육안에는 보이지 않는)" },
-      { id: "305", ch: "CH7", word: "fortify", mission: "'요새화하다'에서 확장된 동사 fortify의 핵심 뜻과 동의어를 대시오", core: "1) 요새화하다 (fortress: 요새)  2) 강화하다, 튼튼하게 하다 (= strengthen)", basic: "외부 세력이 침입할 수 없게 성벽을 쌓아 단단히 강화하는 이미지", note: "• fortified by self-justifying thoughts (자기 합리적인 생각으로 강화되다)" },
-      { id: "306", ch: "CH7", word: "lag (time lag / jet lag)", mission: "동사·명사 lag의 뜻과 시험 단골 합성어 2가지를 대시오", core: "[동] 뒤처지다, 늦어지다 / [명] 지연, 시간적 격차 (time lag: 시간 지연 / jet lag: 시차증)", basic: "두 사건 사이 혹은 속도가 따라가지 못해 생기는 시간적 간극", note: "• lags in some sustainability indicators (일부 지속 가능성 지표에서 뒤처져 있다)" },
-      { id: "307", ch: "CH7", word: "cutting-edge", mission: "기술·연구 지문 단골 어휘 cutting-edge의 뜻과 영영 의미를 대시오", core: "최첨단, 최첨단의, 가장 앞선 (= the most advanced)", basic: "칼날의 맨 앞부분(edge)처럼 해당 분야에서 가장 선두에 서 있는 이미지", note: "• cutting-edge knowledge / topic (최첨단 지식 / 최신 연구 주제)" },
-      { id: "308", ch: "CH7", word: "natural enemy", mission: "'자연적인 적'으로 직역 금지! 생태계 지문 속 'natural enemy'의 뜻을 대시오", core: "천적 (자연 생태계에서 특정 종을 잡아먹는 포식자)", basic: "해충이나 특정 동물의 개체 수를 자연적으로 억제하는 포식 관계", note: "• establishment of natural enemies (천적의 성공적인 정착)" },
-      { id: "309", ch: "CH7", word: "zero-sum game (vs positive / negative-sum)", mission: "게임 이론 3총사(zero-sum, negative-sum, positive-sum)의 차이를 대시오", core: "zero-sum: 한쪽 이득 = 다른 쪽 손실 (합 0) / negative-sum: 모두 손실(-) / positive-sum: 협력해 모두 이익(+)", basic: "경쟁(출혈·제로섬) vs 상호협력(포지티브섬) 경제·사회 지문 핵심 코드", note: "• win only at the expense of others (남을 희생해야만 이기는 제로섬 게임)" },
-      { id: "310", ch: "CH7", word: "polarize / polarity / polarization", mission: "polarize와 파생 명사 2개의 뜻 및 지문 속 상징 뉘앙스(-)를 대시오", core: "polarize: 양극화되다 / polarity: 양극성 / polarization: 양극화 (부정적 '분열' 상징!)", basic: "북극(polar)과 남극처럼 양쪽 극단으로 갈라져 대립·분열하는 이미지", note: "• polarization of wealth (부의 양극화) / tend to be polarized (양극화되는 경향)" },
-      { id: "311", ch: "CH7", word: "built-in", mission: "'붙박이의'에서 확장된 추상 지문 속 built-in의 평가원 핵심 뜻을 대시오", core: "타고난, 선천적으로 내재된 (= innate, inborn, inbuilt)", basic: "처음 만들 때부터 이미 내부에 설치되어 떼어낼 수 없는 이미지", note: "• built-in limitations (내재된 한계) / built-in reflexes (타고난 반사 신경)" },
-      { id: "312", ch: "CH7", word: "photosynthesize / photosynthesis", mission: "어근 photo(빛) + synthesize(합성)로 이루어진 과학 필수 어휘 뜻을 대시오", core: "photosynthesize: 광합성하다 / photosynthesis: 광합성", basic: "식물이 태양 빛(photo)을 이용해 에너지를 합성(synthesize)하는 과정", note: "• photosynthesize like mad (맹렬하게 광합성을 하다)" },
-      { id: "313", ch: "CH7", word: "acquaint / acquaintance", mission: "동사 acquaint와 명사 acquaintance의 2가지 뜻을 대시오", core: "acquaint: 알다, 익히다, 가까워지다 / acquaintance: 1) 알고 있음  2) 아는 사람, 지인", basic: "acquaint oneself with ~: ~을 잘 익히다, 익숙해지다", note: "• a wide circle of acquaintances (광범위한 지인들)" },
-      { id: "314", ch: "CH7", word: "proactive", mission: "접두어 pro-(미리, 앞서)가 붙은 형용사 proactive의 정확한 뜻을 대시오", core: "상황을 앞서서 주도하는, 사전 대책을 강구하는, 예방적인 (↔ reactive: 사후 대응적)", basic: "문제가 터진 뒤 수습하는 게 아니라 미리(pro) 움직여 주도하는 긍정 태도", note: "• proactive policies (예방적 정책) / take a more proactive approach (사전 대책 접근)" },
-      { id: "315", ch: "CH7", word: "autonomy / autonomous", mission: "각주가 점점 사라지고 있는 핵심 개념어 autonomy와 autonomous의 뜻을 대시오", core: "autonomy: 자율성, 자치권 / autonomous: 자율의, 자치권이 있는, 자율형의", basic: "외부 지시에 의존하지 않고 자기 스스로(auto) 결정하고 통제하는 능력", note: "• lacks autonomy (자율성이 부족하다) / autonomous agents (자율형 에이전트)" },
-      { id: "316", ch: "CH7", word: "perspective", mission: "'관점, 시각' 말고 미술·물리 지문에서 출제되는 perspective의 다른 뜻을 대시오", core: "(예술 작품·물리적 시각에서의) 원근법", basic: "가까운 것은 크게, 먼 것은 작게 그려 입체감을 주는 기하학적 기법", note: "• linear perspective (선형 원근법) / geometrical perspective (기하학적 원근법)" },
-      { id: "317", ch: "CH7", word: "metaphysical", mission: "철학 지문 단골 어휘 metaphysical의 뜻과 대립 개념(earthly)을 대시오", core: "형이상학적인 (세속적·실용적 학문이 아닌, 존재의 근본·추상적 원리를 탐구하는 ↔ earthly)", basic: "물리적(physical) 세계를 넘어선(meta-) 존재의 궁극적 근거와 본질에 관한 학문", note: "• metaphysical principles (형이상학적 원리: 데카르트 나무의 뿌리 비유)" },
-      { id: "318", ch: "CH7", word: "altruistically / altruistic / altruism", mission: "이제는 각주 없이 출제되는 생물·심리 필수 어휘 3총사의 뜻을 대시오", core: "altruistically: 이타적으로 / altruistic: 이타적인 / altruism: 이타주의 (↔ egoism)", basic: "자신의 이익보다 타인이나 친족의 이익을 위해 행동하는 성향", note: "• act altruistically when we feel empathy (공감을 느낄 때 이타적으로 행동한다)" },
-      { id: "319", ch: "CH7", word: "prosocial", mission: "접두어 pro-(찬성·지지)가 붙은 형용사 prosocial의 정확한 뜻을 대시오", core: "친사회적인, 사회에 이로운 (타인을 돕고 협력하는 ↔ antisocial: 반사회적)", basic: "pros and cons(찬반 양론)의 pro-와 같은 어근으로 사회에 긍정적(+) 기여", note: "• prosocial behavior (친사회적 행동: 협동·존중 등)" },
-      { id: "320", ch: "CH7", word: "Neanderthal", mission: "평가원 인류학 지문에 단골로 등장하는 고유명사/형용사 Neanderthal의 뜻을 대시오", core: "네안데르탈인(의), 구석기 시대 같은", basic: "현생 인류 이전에 살았던 원시 인류 (도구·언어·동굴 벽화 지문 단골)", note: "• Neanderthals became extinct about 40,000 years ago (약 4만 년 전 멸종)" }
+      // === CH.07 이걸 외워? (267~320) ===
+      { id: "267", ch: "CH7", word: "seal", mission: "'봉인하다' 외에 평가원이 사랑하는 2가지 뜻을 대시오", core: "1) 바다표범, 물개  2) 확정하다, 결정하다", basic: "seal our own doom: 우리 자신의 파멸을 확정하다", note: "• 봉인해서 끝장을 내다 ➔ 확정하다 / 평가원 바다표범 지문 단골!" },
+      { id: "268", ch: "CH7", word: "anecdote", mission: "과학·통계 증거와 대조되는 명사 anecdote의 뜻을 대시오", core: "일화, 개인적 이야기 (anecdotal: 일화적인)", basic: "mere anecdote: 객관적 데이터가 아닌 단순한 일화", note: "• 개인적 일화(anecdote) ↔ 과학적 통계(empirical evidence)" },
+      { id: "269", ch: "CH7", word: "shiver", mission: "추위·두려움 반응 동사 shiver의 뜻을 대시오", core: "(추위·두려움으로) 몸을 떨다, 전율하다", basic: "shivering behind the rock: 바위 뒤에서 추위에 떨며", note: "• tremble, shudder와 유사어" },
+      { id: "270", ch: "CH7", word: "better off (vs well off)", mission: "better off의 방향성(+)과 well off와의 뉘앙스 차이를 대시오", core: "형편이 더 나은, 더 행복한 (+) (well off: 부유한)", basic: "be better off without it: 그게 없는 편이 훨씬 더 낫다", note: "• 손필기: better off(+) vs well off(부유) vs payoff(보상)" },
+      { id: "271", ch: "CH7", word: "payoff", mission: "명사 payoff의 핵심 뜻을 대시오", core: "보상, 이점, 이득, 성과 (= reward, benefit)", basic: "learning payoff: 배움으로 얻게 되는 이득", note: "• 동사 pay off: 보상을 주다, 결실을 맺다" },
+      { id: "272", ch: "CH7", word: "layperson / laypeople", mission: "expert(전문가)의 반의어 layperson의 뜻을 대시오", core: "비전문가, 문외한, 일반인 (복수: laypeople)", basic: "scientists and laypeople alike: 과학자와 비전문가 모두", note: "• 각주 없이 점점 자주 출제되는 필수 어휘" },
+      { id: "273", ch: "CH7", word: "comfort zone", mission: "'안락지대'가 지문에서 상징하는 속뜻(= autopilot)을 대시오", core: "변화나 혁신이 필요 없는 편안한 안주 구역 (= autopilot)", basic: "get out of our comfort zone: 성장하기 위해 안락지대를 벗어나야 함", note: "• 손필기: 이미 익숙해져서 가만히 있어도 굴러가는 곳" },
+      { id: "274", ch: "CH7", word: "the last thing", mission: "'마지막 것'의 평가원 의역 속뜻을 대시오", core: "가장 원하지 않는 것, 결코 ~하고 싶지 않은 것", basic: "The last thing I wanted: 내가 가장 원치 않던 것", note: "• 직역 금지! '절대 하기 싫은 최후의 것'" },
+      { id: "275", ch: "CH7", word: "analogy (analog)", mission: "analogy의 핵심 뜻과 analog vs digital 차이를 대시오", core: "비유, 유추, 유사점 (analog: 유사한, 아날로그의)", basic: "reasoning by analogy: 유추에 의한 추론", note: "• 정확히 똑같은 건 아니지만 무언가 유사한 것의 이미지" },
+      { id: "276", ch: "CH7", word: "natural selection", mission: "진화론 핵심 용어 natural selection의 뜻과 속뜻을 대시오", core: "자연선택, 적자생존 (타고난·유전적 적응)", basic: "환경에 가장 잘 적응한 개체가 살아남아 번식하는 과정", note: "• 손필기: 타고난, 내재된, 적자생존" },
+      { id: "277", ch: "CH7", word: "hardwire", mission: "'고정시키다'의 생물·심리 지문 속 상징적 뜻을 대시오", core: "타고나게 하다, 내재시키다, 유전적으로 고정하다 (= innate)", basic: "hardwired into our biology: 우리 생물학적 본성에 타고나 고정됨", note: "• 손필기: 타고난, 내재된, 유전적 (= built-in, inborn)" },
+      { id: "278", ch: "CH7", word: "ratio", mission: "'the ratio of A to B'의 수식 방향과 뜻을 대시오", core: "비, 비율 (ratio of A to B = B에 대한 A의 비율 = A/B)", basic: "brain size to body size ratio: 몸 크기 대비 뇌 크기 비율", note: "• 기준이 되는 분모(B)와 분자(A) 위치 주의" },
+      { id: "279", ch: "CH7", word: "diabetes", mission: "평가원 의학 지문 단골 질병명 diabetes의 뜻을 대시오", core: "당뇨병", basic: "Type II diabetes: 제2형 당뇨병", note: "• 평가원이 유독 자주 출제하는 질병 키워드" },
+      { id: "280", ch: "CH7", word: "patent", mission: "명사·동사 patent의 뜻을 대시오 (vs copyright)", core: "[명] 특허(권)  [동] 특허를 획득하다", basic: "patent protection (특허 보호) vs copyright (저작권)", note: "• 지식재산권 지문 단골 어휘" },
+      { id: "281", ch: "CH7", word: "manifest / manifestation", mission: "manifest의 뜻과 'A is a manifestation of B'의 인과 방향을 대시오", core: "나타내다, 명백한 / manifestation: 징후, 발현 (B ➔ A 인과!)", basic: "physical form is a manifestation of nonphysical self (내면 ➔ 외면)", note: "• 손필기: B가 원인이고 A가 겉으로 드러난 징후/결과!" },
+      { id: "282", ch: "CH7", word: "incompatible", mission: "compatible의 반의어 incompatible의 뜻을 대시오", core: "양립할 수 없는, 서로 모순되는, 조화되지 않는", basic: "mutually incompatible: 서로 양립 불가능한", note: "• 함께 공존할 수 없는 대립 관계 시그널" },
+      { id: "283", ch: "CH7", word: "indispensable", mission: "dispense에서 파생된 형용사 indispensable의 뜻을 대시오", core: "없어서는 안 될, 필수적인 (= essential)", basic: "indispensable part: 결코 빠질 수 없는 필수 부분", note: "• 손필기: dispense(분배·없이 지내다) ➔ in-(부정) ➔ 없이 못 사는!" },
+      { id: "284", ch: "CH7", word: "outdated", mission: "시간 흐름에 뒤처진 형용사 outdated의 뜻을 대시오", core: "구식이 된, 시대에 뒤떨어진 (= obsolete)", basic: "outdated works: 시대에 뒤진 구식 작품들", note: "• up-to-date(최신의) ↔ outdated(구식의)" },
+      { id: "285", ch: "CH7", word: "perplex", mission: "동사 perplex와 분사형 perplexed의 뜻을 대시오", core: "당혹하게 하다, 혼란스럽게 하다 (= confuse) / perplexed: 당황한", basic: "be perplexed by: ~로 인해 당황하고 혼란스러워하다", note: "• 헷갈리면 confuse와 완벽히 같은 말로 치환!" },
+      { id: "286", ch: "CH7", word: "persevere (vs preserve)", mission: "persevere의 뜻과 착시 주의 단어 preserve를 구분하시오", core: "persevere: 참다, 인내하며 버티다 (perseverance: 인내심) ≠ preserve(보존하다)", basic: "persevere in the face of adversity: 역경 속에서도 포기 않고 버티다", note: "• 손필기: preserve(보존하다)와 철자 착시 현상 절대 주의!" },
+      { id: "287", ch: "CH7", word: "double-edged sword", mission: "'양날의 검'이 지문에서 갖는 논리적 속성(= mixed)을 대시오", core: "장점(+)과 단점(-)이 공존하는 양날의 검 (= mixed)", basic: "two-edged sword 동일 표현", note: "• 손필기: = mixed, (+)와 (-)의 동시 공존 시그널" },
+      { id: "288", ch: "CH7", word: "authenticate", mission: "authentic(진짜의)에서 파생된 동사 authenticate의 뜻을 대시오", core: "진짜임을 증명하다, 진위를 입증하다", basic: "authentic (진짜의) / authenticity (진짜임, 진정성)", note: "• author(권위·힘)에서 유래해 공신력 있게 입증함" },
+      { id: "289", ch: "CH7", word: "tyrant / tyranny", mission: "명사 tyrant와 추상명사 tyranny의 방향성(-)과 뜻을 대시오", core: "tyrant: 폭군, 독재자 / tyranny: 압제, 폭압, 횡포 (-)", basic: "fall into the tyranny of: ~라는 횡포에 빠지다", note: "• 억압적이고 강압적인 마이너스(-) 정치·사회 어휘" },
+      { id: "290", ch: "CH7", word: "milestone", mission: "'이정표'의 뜻과 'A is the milestone of B'의 독해 포인트를 대시오", core: "이정표, 중요한 순간·단계 (A를 통해 B의 발달을 알 수 있음!)", basic: "milestones of development: 발달의 중요한 이정표", note: "• 손필기: A is the milestone of B ➔ A를 통해 B를 파악!" },
+      { id: "291", ch: "CH7", word: "cornerstone", mission: "'주춧돌·초석'이 문장에서 주는 인과 관계(A ➔ B)를 대시오", core: "주춧돌, 초석, 근간 (A is the cornerstone for B: A가 B의 원인/토대!)", basic: "cornerstone of civilization: 문명의 근간을 이루는 초석", note: "• 손필기: 소재 A와 B 사이의 인과·토대 관계를 잡는 핵심 단어" },
+      { id: "292", ch: "CH7", word: "peasant", mission: "역사·인류학 지문 단골 명사 peasant의 뜻을 대시오", core: "소작농, 소농, 농부", basic: "village of peasants: 소작농 마을", note: "• pleasant(유쾌한)와 철자 혼동 주의" },
+      { id: "293", ch: "CH7", word: "quest", mission: "명사·동사 quest의 핵심 뜻을 대시오", core: "탐구, 탐색, 추구 / 탐구하다 (= pursuit, search)", basic: "in the quest for energy security: 에너지 안보를 추구하는 데 있어", note: "• 목표를 향해 끝없이 찾아 나서는 여정" },
+      { id: "294", ch: "CH7", word: "fluctuate", mission: "동사 fluctuate와 명사 fluctuation의 뜻을 대시오", core: "오르내리다, 변동하다 / fluctuation: 변동, 동요", basic: "fluctuate dramatically: 극적으로 오르내리며 변동하다", note: "• 일정하지 않고 불규칙하게 출렁이는 변화" },
+      { id: "295", ch: "CH7", word: "indigenous", mission: "외래종·이주민과 대조되는 형용사 indigenous의 뜻을 대시오", core: "토착의, 원산의, 현지의 (= native)", basic: "indigenous people (원주민) / indigenous to America (아메리카 토착종)", note: "• 다른 곳에서 온 것이 아니라 원래 그 땅에 속한 것" },
+      { id: "296", ch: "CH7", word: "symmetry / asymmetry", mission: "명사 symmetry와 부정 접두사 asymmetry의 뜻을 대시오", core: "symmetry: 대칭, 균형 / asymmetry: 비대칭, 불균형", basic: "perfect symmetry (완벽한 대칭) vs asymmetry (불균형)", note: "• 접두사 a-가 붙으면 정반대(비대칭)" },
+      { id: "297", ch: "CH7", word: "coverage", mission: "'덮기·범위' 말고 언론·미디어 지문 속 핵심 뜻을 대시오", core: "(TV·신문의) 보도, 취재, 방송", basic: "media coverage: 언론의 미디어 보도", note: "• cover(다루다·취재하다)에서 확장된 평가원 빈출 명사" },
+      { id: "298", ch: "CH7", word: "self-contained", mission: "'자기 포함된'으로 직역하면 망하는 self-contained의 뜻을 대시오", core: "자족적인, 자립하는, 독립적인, 분리된 (= independent)", basic: "self-contained from A = independent of A (외부 도움 없이 홀로 완결됨)", note: "• 손필기: independent와 완벽히 같은 문맥으로 치환!" },
+      { id: "299", ch: "CH7", word: "lest", mission: "부정 목적 접속사 lest의 뜻(= in order to의 부정형)을 대시오", core: "~하지 않도록, ~할까 봐 (= so that ~ not)", basic: "lest we live in chaos: 우리가 혼란 속에 살지 않도록", note: "• 손필기: in order to의 부정형! 뒤에 should 생략된 동사원형 빈출" },
+      { id: "300", ch: "CH7", word: "conventional wisdom", mission: "지문 초반에 conventional wisdom이 뜰 때의 전개 예측을 대시오", core: "일반 통념, 사회적 통념 (➔ 뒤에서 반박·뒤집힐 확률 매우 높음!)", basic: "challenged conventional wisdom: 사회적 통념에 이의를 제기했다", note: "• 반박을 예상하되 속단은 금물, 문맥으로 뒤집힘 확인!" },
+      { id: "301", ch: "CH7", word: "pitfall", mission: "눈에 잘 안 띄는 위험을 뜻하는 명사 pitfall의 뜻을 대시오", core: "(눈에 잘 안 띄는) 위험, 곤란, 함정", basic: "escape the pitfalls: 함정·위험을 피하다", note: "• 겉보기엔 괜찮아 보이지만 빠지기 쉬운 숨은 함정" },
+      { id: "302", ch: "CH7", word: "aggravate", mission: "동사 aggravate의 방향성(-)과 동의어(compound)를 대시오", core: "악화시키다, 가중시키다 (= worsen, compound) (-)", basic: "aggravate asthma: 천식을 악화시키다", note: "• 손필기: = compound(악화시키다) 마이너스 동사!" },
+      { id: "303", ch: "CH7", word: "unaided eye", mission: "도구의 도움을 받지 않은 눈 unaided eye의 뜻을 대시오", core: "육안 (망원경·현미경 없이 보는 맨눈)", basic: "with the unaided eye: 육안으로", note: "• naked eye와 완벽히 같은 표현" },
+      { id: "304", ch: "CH7", word: "naked eye", mission: "'벌거벗은 눈'으로 직역 금지! naked eye의 정확한 뜻을 대시오", core: "육안 (= unaided eye)", basic: "invisible to the naked eye: 육안에는 보이지 않는", note: "• 과학·천문 지문 단골 표현" },
+      { id: "305", ch: "CH7", word: "fortify", mission: "'요새화하다'에서 확장된 추상 동사 fortify의 뜻을 대시오", core: "강화하다, 튼튼하게 하다 (= strengthen), 요새화하다", basic: "fortified by self-justifying thoughts: 자기 합리화 생각으로 강화됨", note: "• 손필기: = strengthen / fortress(요새)에서 유래" },
+      { id: "306", ch: "CH7", word: "lag", mission: "동사·명사 lag와 빈출 연어 time lag, jet lag의 뜻을 대시오", core: "뒤처지다, 지연 / time lag: 시간 지연 / jet lag: 시차증", basic: "communication lag: 의사소통의 지연", note: "• 게임 렉(lag)과 동일한 시간적 격차·지연 이미지" },
+      { id: "307", ch: "CH7", word: "cutting-edge", mission: "기술·연구 지문 단골 형용사 cutting-edge의 뜻을 대시오", core: "최첨단의, 최신의 (= most advanced, leading-edge)", basic: "cutting-edge topic: 최첨단 연구 주제", note: "• 칼날의 가장 앞쪽 끝 ➔ 가장 앞선 최첨단" },
+      { id: "308", ch: "CH7", word: "natural enemy", mission: "'자연적인 적'으로 직역 금지! 생태계 용어 natural enemy의 뜻을 대시오", core: "천적", basic: "establishment of natural enemies: 천적의 도입과 정착", note: "• 해충 방제·생태계 균형 지문 단골" },
+      { id: "309", ch: "CH7", word: "zero-sum game", mission: "zero-sum / positive-sum / negative-sum 3종 게임의 차이를 대시오", core: "제로섬(한쪽 이득=상대 손실) / 포지티브섬(모두 이익+) / 네거티브섬(모두 손실-)", basic: "win-lose exchange: 한쪽이 10을 얻으면 상대가 10을 잃는 경쟁", note: "• 경제·국제정치 지문 최빈출 게임이론 용어" },
+      { id: "310", ch: "CH7", word: "polarize", mission: "동사 polarize와 polarity/polarization의 방향성(-)을 대시오", core: "양극화되다, 분열을 초래하다 (-) / polarity: 양극성", basic: "polarization of wealth: 부의 양극화", note: "• 손필기: 부정적 의미의 '분열(-)' 상징!" },
+      { id: "311", ch: "CH7", word: "built-in", mission: "'붙박이의'가 추상 지문에서 의역되는 핵심 뜻을 대시오", core: "타고난, 내재된, 원래 갖추어진 (= innate, hardwired)", basic: "built-in reflexes: 타고난 반사 신경 / built-in limitations: 내재된 한계", note: "• 손필기: = in-built, 시작부터 안에 심어져 있는 타고남!" },
+      { id: "312", ch: "CH7", word: "photosynthesize", mission: "photo(빛) + synthesize(합성하다) 결합어의 뜻을 대시오", core: "광합성하다 (photosynthesis: 광합성)", basic: "빛 에너지를 이용해 탄수화물을 합성하는 식물 작용", note: "• 생물·생태계 지문 필수 어휘" },
+      { id: "313", ch: "CH7", word: "acquaint", mission: "동사 acquaint와 명사 acquaintance의 뜻을 대시오", core: "알다, 익히다, 가까워지다 / acquaintance: 지인, 알고 있음", basic: "acquaint yourself with: ~을 익히다, 숙지하다", note: "• 낯선 대상과 안면을 트고 익숙해지는 이미지" },
+      { id: "314", ch: "CH7", word: "proactive", mission: "pro(미리·앞으로) + active 결합 형용사의 뜻을 대시오", core: "상황을 앞서서 주도하는, 사전 대책을 강구하는, 예방적인", basic: "proactive policies: 사전 예방적이고 주도적인 정책", note: "• 손필기: 먼저, 미리! (수동적 반응 reactive와 대립)" },
+      { id: "315", ch: "CH7", word: "autonomy", mission: "명사 autonomy와 형용사 autonomous의 뜻을 대시오", core: "자치권, 자율성 / autonomous: 자율의, 자치권이 있는", basic: "autonomous agents: 자율형 에이전트", note: "• 각주 없이 출제되는 추세의 핵심 철학·AI 어휘" },
+      { id: "316", ch: "CH7", word: "perspective", mission: "'관점·시각' 외에 미술·기하학 지문 속 다의어 뜻을 대시오", core: "1) 관점, 시각  2) (미술·물리) 원근법", basic: "linear perspective: 선형 원근법", note: "• 서양화·르네상스 지문에서는 100% '원근법'" },
+      { id: "317", ch: "CH7", word: "metaphysical", mission: "'형이상학적인'이 시험 지문에서 대조되는 개념(↔ earthly)을 대시오", core: "형이상학적인 (세속적·실용적 학문이 아닌 추상적·본질적 근원 탐구)", basic: "metaphysical principles (본질적 원리) ↔ earthly / naturalistic (현세적·자연적)", note: "• 손필기: 세속적(earthly) 학문과 대조되는 추상적 본질 학문!" },
+      { id: "318", ch: "CH7", word: "altruistically", mission: "altruism(이타주의)에서 파생된 부사 altruistically의 뜻을 대시오", core: "이타적으로 (altruistic: 이타적인 ↔ selfish: 이기적인)", basic: "act altruistically: 남을 위해 이타적으로 행동하다", note: "• 이제 각주 없이 암기해야 하는 진화심리학 필수어" },
+      { id: "319", ch: "CH7", word: "prosocial", mission: "접두사 pro-(찬성·지지)가 붙은 prosocial의 뜻을 대시오", core: "친사회적인, 사회에 이로운 (↔ antisocial: 반사회적인)", basic: "prosocial behavior: 타인을 돕기 위한 친사회적 행동", note: "• pros and cons(찬반 양론)와 같은 접두사 pro-" },
+      { id: "320", ch: "CH7", word: "Neanderthal", mission: "인류학 지문 단골 어휘 Neanderthal의 뜻을 대시오", core: "네안데르탈인(의), 구석기 시대 같은", basic: "고대 인류(원시인)와 현대 인류를 비교하는 지문 빈출", note: "• 평가원이 예전부터 유독 즐겨 내는 인류학 소재" }
     ];
 
-    const CHAPTER_LABELS = {
-      CH1: "Ch.1 혼동어 구별",
-      CH2: "Ch.2 속뜻·방향성",
-      CH3: "Ch.3 다의어 N개",
-      CH4: "Ch.4 숙어·논리",
-      CH5: "Ch.5 관계·화살표",
-      CH6: "Ch.6 초기본 본질·확장",
-      CH7: "Ch.7 이걸 외워?"
-    };
+    const CHAPTER_IDS = ['ALL', 'CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'CH7'];
 
-    // 망각곡선 주기 (단위: 일) - Stage 1: 1일 뒤, Stage 2: 7일 뒤, Stage 3: 14일 뒤, Stage 4: 30일 뒤
-    const SRS_INTERVAL_DAYS = {
-      1: 1,
-      2: 7,
-      3: 14,
-      4: 30
-    };
-    const DAY_MS = 24 * 60 * 60 * 1000;
+    // 4개 먹이 컬러 코드 (①빨강, ②파랑, ③초록, ④노랑)
+    const ORB_COLORS = [
+      { fill: "#f43f5e", stroke: "#fecdd3", text: "#ffffff", label: "1" },
+      { fill: "#38bdf8", stroke: "#bae6fd", text: "#020617", label: "2" },
+      { fill: "#34d399", stroke: "#a7f3d0", text: "#020617", label: "3" },
+      { fill: "#facc15", stroke: "#fef08a", text: "#020617", label: "4" }
+    ];
 
-    let activeDeck = [];
-    let currentIdx = 0;
-    let isFlipped = false;
-    let currentFilter = 'CH7';
-    let statusMode = 'ACTIVE'; // 'DUE' (오늘 복습), 'ACTIVE' (미암기), 'MISTAKE' (오답), 'MASTERED' (완료)
-    let streaks = {};
-    let mistakes = {};
-    let srsData = {}; // { [id]: { stage: 1~5, lastAt: timestamp } }
-    let touchStartX = 0;
-    let touchEndX = 0;
-    let touchStartY = 0;
-    let touchEndY = 0;
+    // 최고 기록만 가볍게 저장
+    const STORAGE_KEY_BEST = 'snake_voca_best_v1';
+    let bestByChapter = {};
+    let soundEnabled = true;
 
-    // === 망각곡선 도래 여부 판별 ===
-    function isCardDue(id) {
-      const info = srsData[id];
-      if (!info || !info.stage || info.stage >= 5) return false;
-      const days = SRS_INTERVAL_DAYS[info.stage];
-      if (!days) return false;
-      return (Date.now() - info.lastAt) >= (days * DAY_MS);
-    }
-
-    function getSrsLabel(id) {
-      const info = srsData[id];
-      if (!info || !info.stage) return "미암기";
-      if (info.stage >= 5) return "완전졸업";
-      const days = SRS_INTERVAL_DAYS[info.stage];
-      const elapsedDays = Math.floor((Date.now() - info.lastAt) / DAY_MS);
-      const remainDays = days - elapsedDays;
-      if (remainDays <= 0) return `${days}일차 복습도래!`;
-      return `${days}일주기 (D-${remainDays})`;
-    }
-
-    // === 4중 자동 영구 저장 엔진 (IndexedDB + Cache API + localStorage + URL Hash) ===
-    const DB_NAME = 'VFlashPermaDB';
-    const STORE_NAME = 'userProgress';
-
-    function openIDB() {
-      return new Promise((resolve, reject) => {
-        if (!window.indexedDB) return reject('No IDB');
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = e => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME);
-          }
-        };
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e);
-      });
-    }
-
-    async function saveToIDB(data) {
+    function loadBest() {
       try {
-        const db = await openIDB();
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(data, 'vflash_state');
+        const raw = localStorage.getItem(STORAGE_KEY_BEST);
+        if (raw) bestByChapter = JSON.parse(raw) || {};
       } catch (e) {}
     }
 
-    async function loadFromIDB() {
+    function saveBest() {
       try {
-        const db = await openIDB();
-        return await new Promise((resolve) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).get('vflash_state');
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        });
-      } catch (e) {
-        return null;
-      }
-    }
-
-    async function saveToCacheAPI(data) {
-      try {
-        if ('caches' in window) {
-          const cache = await caches.open('vflash-perma-cache-v1');
-          const res = new Response(JSON.stringify(data), {
-            headers: { 'Content-Type': 'application/json' }
-          });
-          await cache.put('/vflash-state-backup.json', res);
-        }
+        localStorage.setItem(STORAGE_KEY_BEST, JSON.stringify(bestByChapter));
       } catch (e) {}
     }
 
-    async function loadFromCacheAPI() {
-      try {
-        if ('caches' in window) {
-          const cache = await caches.open('vflash-perma-cache-v1');
-          const res = await cache.match('/vflash-state-backup.json');
-          if (res) return await res.json();
-        }
-      } catch (e) {}
-      return null;
-    }
-
-    function encodeState(s, m, r, t = Date.now()) {
-      try {
-        return btoa(encodeURIComponent(JSON.stringify({ s, m, r, t })));
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function decodeState(str) {
-      try {
-        const obj = JSON.parse(decodeURIComponent(atob(str)));
-        if (obj && typeof obj.s === 'object' && typeof obj.m === 'object') {
-          return { s: obj.s, m: obj.m, r: obj.r || {}, t: obj.t || 0 };
-        }
-      } catch (e) {}
-      return null;
-    }
-
-    function syncUrlHash(s, m, r, t) {
-      try {
-        const hasData = Object.keys(s).length > 0 || Object.keys(m).length > 0 || Object.keys(r).length > 0;
-        if (!hasData) {
-          if (window.location.hash.startsWith('#save=')) {
-            history.replaceState(null, '', window.location.pathname + window.location.search);
-          }
-          return;
-        }
-        const encoded = encodeState(s, m, r, t);
-        if (encoded) {
-          history.replaceState(null, '', '#save=' + encoded);
-        }
-      } catch (e) {}
-    }
-
-    async function saveState() {
-      const now = Date.now();
-      const payload = { s: streaks, m: mistakes, r: srsData, t: now };
-      try {
-        localStorage.setItem('vflash_streaks', JSON.stringify(streaks));
-        localStorage.setItem('vflash_mistakes', JSON.stringify(mistakes));
-        localStorage.setItem('vflash_srs', JSON.stringify(srsData));
-        localStorage.setItem('vflash_updated_at', String(now));
-      } catch (e) {}
-      saveToIDB(payload);
-      saveToCacheAPI(payload);
-      syncUrlHash(streaks, mistakes, srsData, now);
-      updateCounts();
-    }
-
-    async function loadAllStorages() {
-      let fromHash = null;
-      if (window.location.hash.startsWith('#save=')) {
-        fromHash = decodeState(window.location.hash.slice(6));
-      }
-
-      const idbData = await loadFromIDB();
-      const cacheData = await loadFromCacheAPI();
-      let lsStreaks = {};
-      let lsMistakes = {};
-      let lsSrs = {};
-      let lsTime = 0;
-      try {
-        lsStreaks = JSON.parse(localStorage.getItem('vflash_streaks') || '{}');
-        lsMistakes = JSON.parse(localStorage.getItem('vflash_mistakes') || '{}');
-        lsSrs = JSON.parse(localStorage.getItem('vflash_srs') || '{}');
-        lsTime = Number(localStorage.getItem('vflash_updated_at') || '0');
-      } catch (e) {}
-
-      const candidates = [
-        idbData,
-        cacheData,
-        fromHash,
-        { s: lsStreaks, m: lsMistakes, r: lsSrs, t: lsTime }
-      ].filter(Boolean);
-
-      let best = { s: {}, m: {}, r: {}, t: 0 };
-      let bestTime = -1;
-      let bestScore = -1;
-
-      for (const c of candidates) {
-        const score = Object.keys(c.s || {}).length + Object.keys(c.m || {}).length + Object.keys(c.r || {}).length;
-        const time = c.t || 0;
-        if (score > 0 && (time > bestTime || (time === bestTime && score > bestScore))) {
-          bestTime = time;
-          bestScore = score;
-          best = { s: c.s || {}, m: c.m || {}, r: c.r || {}, t: time };
-        }
-      }
-
-      streaks = best.s;
-      mistakes = best.m;
-      srsData = best.r;
-      migrateLegacyMastered();
-
-      if (bestScore > 0) {
-        await saveState();
-      }
-    }
-
-    function migrateLegacyMastered() {
-      const now = Date.now();
-      for (const id of Object.keys(streaks)) {
-        if ((streaks[id] || 0) >= 1 && !srsData[id]) {
-          srsData[id] = { stage: 1, lastAt: now };
-        }
-      }
-    }
-
-    async function init() {
-      if (navigator.storage && navigator.storage.persist) {
+    // === 8비트 효과음 (Tone.js) ===
+    let synth = null;
+    function initAudio() {
+      if (!synth && typeof Tone !== 'undefined') {
         try {
-          await navigator.storage.persist();
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'square' },
+            envelope: { attack: 0.005, decay: 0.08, sustain: 0.02, release: 0.08 }
+          }).toDestination();
+          synth.volume.value = -16;
         } catch (e) {}
       }
-
-      await loadAllStorages();
-
-      const totalDue = VOCAB_DB.filter(item => isCardDue(item.id)).length;
-      if (totalDue > 0) {
-        currentFilter = 'ALL';
-        setFilter('ALL');
-        setStatusMode('DUE');
-      } else {
-        applyFilter();
-      }
-      setupSwipe();
     }
 
-    function openBackupModal() {
-      document.getElementById('backup-code-box').value = encodeState(streaks, mistakes, srsData);
-      document.getElementById('backup-modal').classList.remove('hidden');
-    }
-
-    function closeBackupModal() {
-      document.getElementById('backup-modal').classList.add('hidden');
-    }
-
-    function copyBackupCode() {
-      const box = document.getElementById('backup-code-box');
-      box.select();
-      box.setSelectionRange(0, 99999);
-      navigator.clipboard.writeText(box.value).then(() => {
-        showToast("백업 코드가 복사되었습니다!");
-      }).catch(() => {
-        document.execCommand('copy');
-        showToast("백업 코드가 복사되었습니다!");
-      });
-    }
-
-    async function restoreBackupCode() {
-      const raw = document.getElementById('backup-code-box').value.trim();
-      if (!raw) {
-        showToast("복구할 백업 코드를 입력해 주세요");
-        return;
-      }
-      const decoded = decodeState(raw);
-      if (decoded) {
-        streaks = decoded.s;
-        mistakes = decoded.m;
-        srsData = decoded.r || {};
-        migrateLegacyMastered();
-        await saveState();
-        applyFilter();
-        closeBackupModal();
-        showToast("학습 기록이 복구되었습니다!");
-      } else {
-        showToast("복구 실패: 코드를 다시 확인해 주세요");
-      }
-    }
-
-    function setFilter(filterKey) {
-      currentFilter = filterKey;
-      
-      document.querySelectorAll('[id^="tab-"]').forEach(btn => {
-        btn.className = "px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-900 text-neutral-400 border border-neutral-800 transition";
-      });
-      const activeTab = document.getElementById(`tab-${filterKey}`);
-      if (activeTab) {
-        activeTab.className = "px-3 py-1.5 rounded-full font-bold whitespace-nowrap bg-neutral-100 text-neutral-950 transition";
-      }
-
-      applyFilter();
-    }
-
-    function setStatusMode(mode) {
-      statusMode = mode;
-      const modes = ['DUE', 'ACTIVE', 'MISTAKE', 'MASTERED'];
-      modes.forEach(m => {
-        const btn = document.getElementById(`mode-${m}`);
-        if (!btn) return;
-        if (m === mode) {
-          if (m === 'DUE') {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/60 flex items-center gap-1 transition";
-          } else if (m === 'MISTAKE') {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/50 flex items-center gap-0.5 transition";
-          } else if (m === 'MASTERED') {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center gap-0.5 transition";
-          } else {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-950 transition";
-          }
-        } else {
-          if (m === 'DUE') {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-900 text-amber-300/80 border border-neutral-800 flex items-center gap-1 transition";
-          } else {
-            btn.className = "px-2 py-1 rounded-full text-[11px] font-bold bg-neutral-900 text-neutral-400 border border-neutral-800 flex items-center gap-0.5 transition";
-          }
+    function playSfx(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!synth) return;
+      try {
+        if (Tone.context.state !== 'running') Tone.start();
+        const now = Tone.now();
+        if (type === 'eat') {
+          synth.triggerAttackRelease('C5', '32n', now);
+          synth.triggerAttackRelease('G5', '16n', now + 0.05);
+        } else if (type === 'combo') {
+          synth.triggerAttackRelease('E5', '32n', now);
+          synth.triggerAttackRelease('G5', '32n', now + 0.05);
+          synth.triggerAttackRelease('C6', '16n', now + 0.1);
+        } else if (type === 'die') {
+          synth.triggerAttackRelease('C4', '16n', now);
+          synth.triggerAttackRelease('G3', '16n', now + 0.09);
+          synth.triggerAttackRelease('C3', '8n', now + 0.18);
+        } else if (type === 'turn') {
+          synth.triggerAttackRelease('A4', '64n', now);
         }
-      });
-      applyFilter();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const clean = text.replace(/\s*\(.*?\)\s*/g, ' ').split('vs')[0].trim();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'en-US';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
     }
 
     function shuffleArray(arr) {
@@ -896,300 +655,746 @@
       return copy;
     }
 
-    function reshuffleCurrentDeck() {
-      if (activeDeck.length <= 1) return;
-      activeDeck = shuffleArray(activeDeck);
-      currentIdx = 0;
-      renderCard();
-      showToast("순서를 무작위로 다시 섞었습니다");
+    // === 단어 출제 & 고난도 오답 생성 ===
+    let currentChapter = 'ALL';
+    let recentIds = [];
+
+    function getChapterPool() {
+      if (currentChapter === 'ALL') return VOCAB_DB;
+      return VOCAB_DB.filter(v => v.ch === currentChapter);
     }
 
-    function applyFilter() {
-      let baseList = currentFilter === 'ALL' 
-        ? [...VOCAB_DB] 
-        : VOCAB_DB.filter(item => item.ch === currentFilter);
-
-      let filtered = [];
-      if (statusMode === 'DUE') {
-        filtered = baseList.filter(item => isCardDue(item.id));
-      } else if (statusMode === 'ACTIVE') {
-        filtered = baseList.filter(item => (streaks[item.id] || 0) < 1);
-      } else if (statusMode === 'MISTAKE') {
-        filtered = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 1);
-      } else if (statusMode === 'MASTERED') {
-        filtered = baseList.filter(item => (streaks[item.id] || 0) >= 1 && !isCardDue(item.id));
+    function pickNextWord() {
+      const pool = getChapterPool();
+      const fresh = pool.filter(v => !recentIds.includes(v.id));
+      const targetPool = fresh.length > 0 ? fresh : pool;
+      const chosen = targetPool[Math.floor(Math.random() * targetPool.length)] || VOCAB_DB[0];
+      recentIds.push(chosen.id);
+      if (recentIds.length > Math.min(12, Math.floor(pool.length / 2))) {
+        recentIds.shift();
       }
-
-      activeDeck = shuffleArray(filtered);
-      currentIdx = 0;
-      renderCard();
-      updateCounts();
+      return chosen;
     }
 
-    function updateCounts() {
-      const baseList = currentFilter === 'ALL' 
-        ? VOCAB_DB 
-        : VOCAB_DB.filter(item => item.ch === currentFilter);
+    function getHardDistractors(target) {
+      const targetText = target.core;
+      const hasSlash = targetText.includes('/');
+      const hasArrow = targetText.includes('➔') || targetText.includes('⟵') || targetText.includes('>') || targetText.includes('<');
+      const hasSign = targetText.includes('(+)') || targetText.includes('(-)');
 
-      const dueCnt = baseList.filter(item => isCardDue(item.id)).length;
-      const activeCnt = baseList.filter(item => (streaks[item.id] || 0) < 1).length;
-      const mistakeCnt = baseList.filter(item => (mistakes[item.id] || 0) > 0 && (streaks[item.id] || 0) < 1).length;
-      const masteredCnt = baseList.filter(item => (streaks[item.id] || 0) >= 1 && !isCardDue(item.id)).length;
+      const candidates = VOCAB_DB.filter(v => v.id !== target.id).map(v => {
+        const txt = v.core;
+        let score = Math.random() * 2.5;
+        if (v.ch === target.ch) score += 6;
+        if (hasSlash && txt.includes('/')) score += 4;
+        if (hasArrow && (txt.includes('➔') || txt.includes('⟵') || txt.includes('>') || txt.includes('<'))) score += 5;
+        if (hasSign && (txt.includes('(+)') || txt.includes('(-)'))) score += 3;
+        const lenDiff = Math.abs(txt.length - targetText.length);
+        score += Math.max(0, 3 - lenDiff / 12);
+        return { item: v, text: txt, score };
+      });
 
-      document.getElementById('due-count').innerText = dueCnt;
-      document.getElementById('active-count').innerText = activeCnt;
-      document.getElementById('mistake-count').innerText = mistakeCnt;
-      document.getElementById('mastered-count').innerText = masteredCnt;
-    }
-
-    function renderCard() {
-      const front = document.getElementById('face-front');
-      const back = document.getElementById('face-back');
-      const empty = document.getElementById('face-empty');
-      const ctrlFront = document.getElementById('controls-front');
-      const ctrlBack = document.getElementById('controls-back');
-      const ctrlMastered = document.getElementById('controls-mastered');
-
-      if (activeDeck.length === 0) {
-        document.getElementById('progress-text').innerText = `0 / 0`;
-        front.classList.add('hidden');
-        back.classList.add('hidden');
-        empty.classList.remove('hidden');
-        ctrlFront.classList.add('hidden');
-        ctrlBack.classList.add('hidden');
-        ctrlMastered.classList.add('hidden');
-
-        if (statusMode === 'DUE') {
-          document.getElementById('empty-title').innerText = "오늘 복습할 단어가 0개입니다!";
-          document.getElementById('empty-desc').innerText = "완벽 인출 후 1일 · 7일 · 14일 · 30일이 지난 단어만\n정확한 시각에 맞춰 이곳에 자동으로 나타납니다.";
-        } else if (statusMode === 'ACTIVE') {
-          document.getElementById('empty-title').innerText = "현재 챕터 모두 암기 완료!";
-          document.getElementById('empty-desc').innerText = "모든 단어가 [완료] 보관함으로 이동되었습니다.\n1일·7일·14일·30일 뒤에 [복습] 탭에서 자동 알림됩니다.";
-        } else if (statusMode === 'MISTAKE') {
-          document.getElementById('empty-title').innerText = "틀린 단어가 없습니다!";
-          document.getElementById('empty-desc').innerText = "현재 챕터에 오답으로 기록된 단어가 없습니다.";
-        } else {
-          document.getElementById('empty-title').innerText = "아직 완료된 단어가 없습니다";
-          document.getElementById('empty-desc').innerText = "[미암기] 탭에서 완벽 인출을 누르면 이곳으로 자동 분류됩니다.";
+      candidates.sort((a, b) => b.score - a.score);
+      const topPool = shuffleArray(candidates.slice(0, 10));
+      const picked = [];
+      const seen = new Set([targetText]);
+      for (const c of topPool) {
+        if (picked.length >= 3) break;
+        if (!seen.has(c.text)) {
+          picked.push({ text: c.text, isCorrect: false, item: c.item });
+          seen.add(c.text);
         }
-        return;
       }
+      return picked;
+    }
 
-      empty.classList.add('hidden');
-      if (currentIdx >= activeDeck.length) {
-        activeDeck = shuffleArray(activeDeck);
-        currentIdx = 0;
-      }
+    // === 지렁이(SNAKE) 게임 엔진 ===
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    let viewW = 500, viewH = 340;
+    let baseCols = 12, baseRows = 10;
+    let cols = 12, rows = 10;
+    let renderCols = 12, renderRows = 10; // 부드러운 줌아웃 보간용
+    let cellSize = 28;
+    let offsetX = 0, offsetY = 0;
+    let borderPulse = 0; // 맵 확장 시 외곽 빛 파동
 
-      const item = activeDeck[currentIdx];
-      const mis = mistakes[item.id] || 0;
-      const srsText = getSrsLabel(item.id);
-      const srsBadge = document.getElementById('card-srs-badge');
+    let gameRunning = false;
+    let isPaused = false;
+    let isGameOver = false;
 
-      srsBadge.innerText = srsText;
-      if (isCardDue(item.id)) {
-        srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300";
-      } else if ((streaks[item.id] || 0) >= 1) {
-        srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300";
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let dirQueue = [];
+    let growPending = 0;
+    let streak = 0;
+
+    let currentWord = null;
+    let currentOptions = [];
+    let orbs = [];
+    let obstacles = []; // 길어질수록 늘어나는 픽셀 장애물
+    let particles = [];
+    let floatTexts = [];
+    let flashTimer = null;
+
+    let lastTickTime = 0;
+    let stepIntervalMs = 185;
+
+    function updateCameraMetrics(instant = false) {
+      if (instant) {
+        renderCols = cols;
+        renderRows = rows;
       } else {
-        srsBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400";
+        renderCols += (cols - renderCols) * 0.08;
+        renderRows += (rows - renderRows) * 0.08;
       }
-
-      document.getElementById('progress-text').innerText = `${currentIdx + 1} / ${activeDeck.length}`;
-      document.getElementById('card-chapter-badge').innerText = CHAPTER_LABELS[item.ch] || item.ch;
-      document.getElementById('card-id').innerText = `No.${item.id}`;
-      document.getElementById('card-streak').innerText = mis > 0 ? `오답 ${mis}` : '';
-
-      document.getElementById('front-word').innerText = item.word;
-      document.getElementById('front-mission').innerText = item.mission;
-
-      document.getElementById('back-word').innerText = item.word;
-      document.getElementById('back-core').innerText = item.core;
-      document.getElementById('back-basic').innerText = item.basic;
-      document.getElementById('back-note').innerText = item.note;
-
-      isFlipped = false;
-      updateFace();
+      const pad = 16;
+      cellSize = Math.min((viewW - pad) / renderCols, (viewH - pad) / renderRows);
+      offsetX = (viewW - cols * cellSize) / 2;
+      offsetY = (viewH - rows * cellSize) / 2;
     }
 
-    function flipCard() {
-      if (activeDeck.length === 0) return;
-      if (!isFlipped) {
-        isFlipped = true;
-        updateFace();
+    function resizeCanvas() {
+      const box = document.getElementById('canvas-container');
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      viewW = Math.max(260, Math.floor(rect.width));
+      viewH = Math.max(200, Math.floor(rect.height));
+      canvas.width = viewW;
+      canvas.height = viewH;
+
+      // 화면 비율에 맞는 초기(작은) 맵 크기 설정
+      if (viewW >= viewH * 1.15) {
+        baseCols = 12;
+        baseRows = 9;
+      } else {
+        baseCols = 10;
+        baseRows = 10;
       }
+      if (!gameRunning && snake.length === 0) {
+        cols = baseCols;
+        rows = baseRows;
+      }
+      updateCameraMetrics(true);
     }
 
-    function updateFace() {
-      const front = document.getElementById('face-front');
-      const back = document.getElementById('face-back');
-      const ctrlFront = document.getElementById('controls-front');
-      const ctrlBack = document.getElementById('controls-back');
-      const ctrlMastered = document.getElementById('controls-mastered');
-      const footerHint = document.getElementById('card-footer-hint');
-
-      if (isFlipped) {
-        front.classList.add('hidden');
-        back.classList.remove('hidden');
-        ctrlFront.classList.add('hidden');
-        if (statusMode === 'MASTERED') {
-          ctrlBack.classList.add('hidden');
-          ctrlMastered.classList.remove('hidden');
-          footerHint.innerText = "좌로 밀면 미암기 복귀 · 우로 밀면 다음 카드";
+    function selectChapter(ch) {
+      currentChapter = ch;
+      recentIds = [];
+      for (const id of CHAPTER_IDS) {
+        const btn = document.getElementById(`ch-btn-${id}`);
+        if (!btn) continue;
+        if (id === ch) {
+          btn.className = "px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-emerald-400 text-slate-950 border border-emerald-200";
         } else {
-          ctrlBack.classList.remove('hidden');
-          ctrlMastered.classList.add('hidden');
-          footerHint.innerText = "좌로 밀면 모름 · 우로 밀면 완벽 인출";
+          btn.className = "px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700";
         }
-      } else {
-        front.classList.remove('hidden');
-        back.classList.add('hidden');
-        ctrlFront.classList.remove('hidden');
-        ctrlBack.classList.add('hidden');
-        ctrlMastered.classList.add('hidden');
-        footerHint.innerText = "머릿속으로 답을 먼저 떠올린 뒤 탭하세요";
+      }
+      resetSnakeBoard(false);
+      document.getElementById('ready-banner').classList.add('hidden');
+      document.getElementById('start-overlay').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function resetSnakeBoard(autoStart = false) {
+      resizeCanvas();
+      cols = baseCols;
+      rows = baseRows;
+      borderPulse = 0;
+      updateCameraMetrics(true);
+
+      const startX = Math.floor(cols / 2);
+      const startY = Math.floor(rows / 2);
+      snake = [
+        { x: startX, y: startY },
+        { x: startX - 1, y: startY },
+        { x: startX - 2, y: startY }
+      ];
+      dir = { x: 1, y: 0 };
+      dirQueue = [];
+      growPending = 0;
+      streak = 0;
+      stepIntervalMs = 185;
+      obstacles = [];
+      particles = [];
+      floatTexts = [];
+      isGameOver = false;
+      isPaused = false;
+      gameRunning = autoStart;
+
+      spawnNextRound();
+      updateHUD();
+    }
+
+    // 정답 시 사방으로 맵 1칸씩 확장 (중심 유지 + 부드러운 원근 줌아웃)
+    function expandArena() {
+      const MAX_COLS = 40;
+      const MAX_ROWS = 32;
+      let expanded = false;
+
+      if (cols + 2 <= MAX_COLS) {
+        cols += 2;
+        for (const s of snake) s.x += 1;
+        for (const o of orbs) o.x += 1;
+        for (const ob of obstacles) ob.x += 1;
+        expanded = true;
+      }
+      if (rows + 2 <= MAX_ROWS) {
+        rows += 2;
+        for (const s of snake) s.y += 1;
+        for (const o of orbs) o.y += 1;
+        for (const ob of obstacles) ob.y += 1;
+        expanded = true;
+      }
+      if (expanded) {
+        borderPulse = 1.0;
       }
     }
 
-    async function judgeCard(known) {
-      if (activeDeck.length === 0) return;
-      const item = activeDeck[currentIdx];
+    // 길이가 늘어날수록 장애물 추가 (머리 주변 안전거리 확보)
+    function spawnObstacles(count) {
+      const maxObstacles = Math.floor(cols * rows * 0.14);
+      const head = snake[0];
+      const occupied = new Set();
+      for (const s of snake) occupied.add(`${s.x},${s.y}`);
+      for (const ob of obstacles) occupied.add(`${ob.x},${ob.y}`);
 
-      if (known) {
-        if (statusMode === 'DUE' && srsData[item.id]) {
-          const nextStage = (srsData[item.id].stage || 1) + 1;
-          srsData[item.id] = { stage: nextStage, lastAt: Date.now() };
-          activeDeck.splice(currentIdx, 1);
-          if (nextStage >= 5) {
-            showToast("30일 복습까지 완료! 완전 졸업했습니다 🎉");
-          } else {
-            const nextDays = SRS_INTERVAL_DAYS[nextStage];
-            showToast(`복습 통과! 다음 복습은 ${nextDays}일 뒤입니다`);
+      for (let n = 0; n < count; n++) {
+        if (obstacles.length >= maxObstacles) break;
+        for (let tries = 0; tries < 100; tries++) {
+          const ox = 1 + Math.floor(Math.random() * Math.max(1, cols - 2));
+          const oy = 1 + Math.floor(Math.random() * Math.max(1, rows - 2));
+          const key = `${ox},${oy}`;
+          if (occupied.has(key)) continue;
+
+          // 지렁이 머리 주변 2칸 및 진행 방향 앞 4칸은 절대 생성 금지
+          if (Math.abs(ox - head.x) <= 2 && Math.abs(oy - head.y) <= 2) continue;
+          let inFrontPath = false;
+          for (let step = 1; step <= 4; step++) {
+            if (ox === head.x + dir.x * step && oy === head.y + dir.y * step) {
+              inFrontPath = true;
+              break;
+            }
           }
-        } else {
-          // 일반 [미암기] / [오답] 모드에서 완벽 인출 1회 시 즉시 완료 & 1일 뒤 복습 예약
-          streaks[item.id] = 1;
-          mistakes[item.id] = 0;
-          srsData[item.id] = { stage: 1, lastAt: Date.now() };
-          activeDeck.splice(currentIdx, 1);
-          showToast("암기 완료! 24시간(1일) 뒤 [복습] 탭에 자동 등장합니다");
-        }
-      } else {
-        // 모름(망각 발생): 주기 리셋 및 미암기/오답 덱으로 강등
-        streaks[item.id] = 0;
-        mistakes[item.id] = (mistakes[item.id] || 0) + 1;
-        delete srsData[item.id];
+          if (inFrontPath) continue;
 
-        if (statusMode === 'DUE') {
-          activeDeck.splice(currentIdx, 1);
-          showToast("망각 감지! [미암기/오답] 덱으로 이동되었습니다");
-        } else {
-          const failed = activeDeck.splice(currentIdx, 1)[0];
-          const minGap = Math.min(3, activeDeck.length);
-          const maxGap = Math.min(7, activeDeck.length);
-          const randomGap = minGap + Math.floor(Math.random() * (maxGap - minGap + 1));
-          activeDeck.splice(randomGap, 0, failed);
-          showToast(`${randomGap}장 뒤 랜덤 위치에 재출제됩니다`);
+          occupied.add(key);
+          obstacles.push({ x: ox, y: oy, spawnAnim: 1.0 });
+          break;
         }
       }
-
-      await saveState();
-      renderCard();
     }
 
-    async function unmasterCurrentCard() {
-      if (activeDeck.length === 0) return;
-      const item = activeDeck[currentIdx];
-      streaks[item.id] = 0;
-      mistakes[item.id] = 1;
-      delete srsData[item.id];
-      activeDeck.splice(currentIdx, 1);
-      await saveState();
-      renderCard();
-      showToast("[미암기] 및 [오답] 덱으로 복귀시켰습니다");
-    }
-
-    function nextMasteredCard() {
-      if (activeDeck.length === 0) return;
-      currentIdx = (currentIdx + 1) % activeDeck.length;
-      renderCard();
-    }
-
-    function speakWord() {
-      if (activeDeck.length === 0) return;
-      window.speechSynthesis.cancel();
-      const clean = activeDeck[currentIdx].word.split('vs')[0].replace(/\(.*\)/g, '').trim();
-      const uttr = new SpeechSynthesisUtterance(clean);
-      uttr.lang = 'en-US';
-      uttr.rate = 0.92;
-      window.speechSynthesis.speak(uttr);
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.innerText = msg;
-      el.classList.remove('opacity-0');
-      el.classList.add('opacity-100');
-      setTimeout(() => {
-        el.classList.remove('opacity-100');
-        el.classList.add('opacity-0');
-      }, 1200);
-    }
-
-    function setupSwipe() {
-      const card = document.getElementById('flashcard');
-      card.addEventListener('touchstart', e => {
-        touchStartX = e.changedTouches[0].screenX;
-        touchStartY = e.changedTouches[0].screenY;
-      }, { passive: true });
-
-      card.addEventListener('touchend', e => {
-        touchEndX = e.changedTouches[0].screenX;
-        touchEndY = e.changedTouches[0].screenY;
-        handleSwipe();
-      }, { passive: true });
-    }
-
-    function handleSwipe() {
-      const diffX = touchEndX - touchStartX;
-      const diffY = touchEndY - touchStartY;
-      if (Math.abs(diffX) < 50 || Math.abs(diffX) < Math.abs(diffY) * 1.5) return;
-      if (!isFlipped) {
-        flipCard();
-        return;
-      }
-      if (statusMode === 'MASTERED') {
-        if (diffX < 0) unmasterCurrentCard();
-        else nextMasteredCard();
-        return;
-      }
-      if (diffX < 0) {
-        judgeCard(false);
+    function startGame() {
+      const wasStartOverlay = !document.getElementById('start-overlay').classList.contains('hidden');
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('ready-banner').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      if (isGameOver || snake.length === 0) {
+        resetSnakeBoard(true);
       } else {
-        judgeCard(true);
+        gameRunning = true;
+        isPaused = false;
+      }
+      lastTickTime = performance.now();
+      playSfx('turn');
+      if (wasStartOverlay) speakCurrentWord();
+    }
+
+    function restartFromGameOver() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('start-overlay').classList.add('hidden');
+      resetSnakeBoard(false);
+      document.getElementById('ready-banner').classList.remove('hidden');
+      speakCurrentWord();
+    }
+
+    function spawnNextRound() {
+      currentWord = pickNextWord();
+      const distractors = getHardDistractors(currentWord);
+      currentOptions = shuffleArray([
+        { text: currentWord.core, isCorrect: true, item: currentWord },
+        ...distractors
+      ]);
+
+      document.getElementById('q-badge').textContent = currentWord.ch;
+      document.getElementById('q-word').textContent = currentWord.word;
+
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`opt-text-${i}`);
+        if (el) el.textContent = currentOptions[i] ? currentOptions[i].text : '-';
+      }
+
+      // 지렁이 몸통, 장애물 및 머리 바로 앞 2칸을 피해 먹이 4개 배치
+      const head = snake[0];
+      const forbidden = new Set();
+      const obstacleSet = new Set();
+      for (const s of snake) forbidden.add(`${s.x},${s.y}`);
+      for (const ob of obstacles) {
+        const k = `${ob.x},${ob.y}`;
+        forbidden.add(k);
+        obstacleSet.add(k);
+      }
+      for (let step = 1; step <= 2; step++) {
+        forbidden.add(`${head.x + dir.x * step},${head.y + dir.y * step}`);
+      }
+
+      // 먹이가 사방이 막힌 막다른 골목에 생기지 않도록 출구 2곳 이상 확인
+      const hasEnoughExits = (x, y) => {
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        let open = 0;
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && !obstacleSet.has(`${nx},${ny}`)) {
+            open++;
+          }
+        }
+        return open >= 2;
+      };
+
+      orbs = [];
+      for (let i = 0; i < 4; i++) {
+        let placed = false;
+        for (let tries = 0; tries < 120; tries++) {
+          const ox = Math.floor(Math.random() * cols);
+          const oy = Math.floor(Math.random() * rows);
+          const key = `${ox},${oy}`;
+          if (forbidden.has(key)) continue;
+          if (!hasEnoughExits(ox, oy) && tries < 90) continue;
+          const tooClose = orbs.some(o => Math.abs(o.x - ox) + Math.abs(o.y - oy) < 3);
+          if (tooClose && tries < 70) continue;
+          forbidden.add(key);
+          orbs.push({ x: ox, y: oy, optIdx: i, pulse: Math.random() * Math.PI * 2 });
+          placed = true;
+          break;
+        }
+        if (!placed) {
+          for (let y = 0; y < rows && !placed; y++) {
+            for (let x = 0; x < cols && !placed; x++) {
+              const key = `${x},${y}`;
+              if (!forbidden.has(key)) {
+                forbidden.add(key);
+                orbs.push({ x, y, optIdx: i, pulse: 0 });
+                placed = true;
+              }
+            }
+          }
+        }
       }
     }
 
-    window.addEventListener('keydown', e => {
-      if (e.code === 'Space' || e.key === 'Enter') {
+    function setDirection(nx, ny) {
+      if (!gameRunning || isPaused || isGameOver) return;
+
+      const lastDir = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+      if (lastDir.x + nx === 0 && lastDir.y + ny === 0) return;
+      if (lastDir.x === nx && lastDir.y === ny) return;
+      if (dirQueue.length < 2) {
+        dirQueue.push({ x: nx, y: ny });
+        playSfx('turn');
+      }
+    }
+
+    function stepSnake() {
+      if (dirQueue.length > 0) dir = dirQueue.shift();
+
+      const head = snake[0];
+      const next = { x: head.x + dir.x, y: head.y + dir.y };
+
+      // 1. 벽 충돌 ➔ 즉시 리셋
+      if (next.x < 0 || next.x >= cols || next.y < 0 || next.y >= rows) {
+        triggerGameOver("🧱 벽 충돌! 리셋", null);
+        return;
+      }
+
+      // 1-2. 장애물 충돌 ➔ 즉시 리셋
+      if (obstacles.some(ob => ob.x === next.x && ob.y === next.y)) {
+        triggerGameOver("🪨 장애물 충돌! 리셋", null);
+        return;
+      }
+
+      // 2. 자기 꼬리 충돌 ➔ 즉시 리셋
+      const bodyCheckLen = growPending > 0 ? snake.length : snake.length - 1;
+      for (let i = 0; i < bodyCheckLen; i++) {
+        if (snake[i].x === next.x && snake[i].y === next.y) {
+          triggerGameOver("🐍 꼬리 충돌! 리셋", null);
+          return;
+        }
+      }
+
+      // 3. 전진
+      snake.unshift(next);
+      if (growPending > 0) growPending--;
+      else snake.pop();
+
+      // 4. 먹이 충돌 체크
+      const hitOrb = orbs.find(o => o.x === next.x && o.y === next.y);
+      if (hitOrb) {
+        const chosen = currentOptions[hitOrb.optIdx];
+        const px = offsetX + (hitOrb.x + 0.5) * cellSize;
+        const py = offsetY + (hitOrb.y + 0.5) * cellSize;
+
+        if (chosen && chosen.isCorrect) {
+          streak++;
+          growPending += 2;
+          stepIntervalMs = Math.max(92, 185 - streak * 3.5);
+
+          if (streak > (bestByChapter[currentChapter] || 0)) {
+            bestByChapter[currentChapter] = streak;
+            saveBest();
+          }
+
+          playSfx(streak % 5 === 0 ? 'combo' : 'eat');
+          spawnParticles(px, py, ORB_COLORS[hitOrb.optIdx].fill, 14);
+
+          const addObsCount = streak >= 6 && streak % 2 === 0 ? 2 : 1;
+          spawnFloatText(px, py - 10, streak % 5 === 0 ? `🔥${streak}연속! 장애물 +${addObsCount}` : `+2 성장 · 장애물 +${addObsCount}`, '#fde047');
+          flashVocab(currentWord);
+
+          expandArena();
+          spawnObstacles(addObsCount);
+          spawnNextRound();
+          speakCurrentWord();
+          updateHUD();
+        } else {
+          spawnParticles(px, py, '#f43f5e', 20);
+          triggerGameOver(`💥 오답(${hitOrb.optIdx + 1}번) 먹음! 리셋`, chosen);
+        }
+      }
+    }
+
+    function triggerGameOver(reasonText, wrongOption) {
+      gameRunning = false;
+      isGameOver = true;
+      playSfx('die');
+
+      const box = document.getElementById('canvas-container');
+      box.classList.remove('anim-shake');
+      void box.offsetWidth;
+      box.classList.add('anim-shake');
+
+      document.getElementById('go-reason').textContent = reasonText;
+      document.getElementById('go-score-badge').textContent = `연속 ${streak} · 길이 ${snake.length}`;
+
+      if (currentWord) {
+        document.getElementById('go-word').textContent = currentWord.word;
+        document.getElementById('go-core').textContent = currentWord.core;
+        document.getElementById('go-note').textContent = `${currentWord.basic}\n${currentWord.note}`;
+      }
+
+      const wrongEl = document.getElementById('go-wrong-picked');
+      if (wrongOption) {
+        wrongEl.classList.remove('hidden');
+        wrongEl.textContent = `내가 먹은 오답: "${wrongOption.text}" (${wrongOption.item ? wrongOption.item.word : ''})`;
+      } else {
+        wrongEl.classList.add('hidden');
+      }
+
+      document.getElementById('gameover-modal').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 5,
+          vy: (Math.random() - 0.5) * 5,
+          color,
+          life: 16 + Math.random() * 12
+        });
+      }
+    }
+
+    function spawnFloatText(x, y, text, color) {
+      floatTexts.push({ x, y, text, color, life: 36 });
+    }
+
+    function flashVocab(item) {
+      if (!item) return;
+      const banner = document.getElementById('vocab-flash-banner');
+      document.getElementById('flash-word').textContent = `✓ ${item.word}`;
+      document.getElementById('flash-core').textContent = item.core;
+      banner.style.opacity = '1';
+      if (flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { banner.style.opacity = '0'; }, 2200);
+    }
+
+    // === 픽셀 렌더링 ===
+    function drawGame() {
+      updateCameraMetrics(false);
+
+      ctx.fillStyle = '#04070f';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // 원근감(깊이감)용 바깥 공간 투시선 & 그리드
+      const boardW = cols * cellSize;
+      const boardH = rows * cellSize;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
+      ctx.lineWidth = 1;
+      // 화면 모서리에서 아레나 모서리로 이어지는 원근 소실선
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(offsetX, offsetY);
+      ctx.moveTo(viewW, 0); ctx.lineTo(offsetX + boardW, offsetY);
+      ctx.moveTo(0, viewH); ctx.lineTo(offsetX, offsetY + boardH);
+      ctx.moveTo(viewW, viewH); ctx.lineTo(offsetX + boardW, offsetY + boardH);
+      ctx.stroke();
+
+      // 깊이감용 바깥 중첩 프레임 (카메라가 멀어질수록 더 뚜렷해짐)
+      const zoomDepth = Math.min(1, (cols - baseCols) / 14);
+      if (zoomDepth > 0.02) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.06 + zoomDepth * 0.1})`;
+        const m1 = 10 + zoomDepth * 14;
+        ctx.strokeRect(offsetX - m1, offsetY - m1, boardW + m1 * 2, boardH + m1 * 2);
+      }
+      ctx.restore();
+
+      // 클래식 다크 그린 체커보드 잔디
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#0c1614' : '#101f1c';
+          ctx.fillRect(offsetX + x * cellSize, offsetY + y * cellSize, cellSize + 0.5, cellSize + 0.5);
+        }
+      }
+
+      // 맵 확장 시 외곽 줌아웃 파동 효과
+      if (borderPulse > 0.01) {
+        borderPulse *= 0.9;
+        const spread = (1 - borderPulse) * 18;
+        ctx.strokeStyle = `rgba(217, 70, 239, ${borderPulse * 0.75})`;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(offsetX - spread, offsetY - spread, boardW + spread * 2, boardH + spread * 2);
+      }
+
+      // 네온 벽 테두리
+      ctx.strokeStyle = borderPulse > 0.2 ? '#e879f9' : '#34d399';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(offsetX - 1, offsetY - 1, boardW + 2, boardH + 2);
+
+      // 픽셀 장애물 블록 렌더링
+      for (const ob of obstacles) {
+        if (ob.spawnAnim > 0.01) ob.spawnAnim *= 0.85;
+        const ox = offsetX + ob.x * cellSize;
+        const oy = offsetY + ob.y * cellSize;
+        const pad = Math.max(1, cellSize * 0.09);
+        const sz = cellSize - pad * 2;
+
+        // 새로 생성될 때 붉은 경고 광채
+        if (ob.spawnAnim > 0.05) {
+          ctx.fillStyle = `rgba(244, 63, 94, ${ob.spawnAnim * 0.6})`;
+          ctx.fillRect(ox - 2, oy - 2, cellSize + 4, cellSize + 4);
+        }
+
+        // 본체 블록
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(ox + pad, oy + pad, sz, sz);
+        // 픽셀 하이라이트 & 그림자
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(ox + pad, oy + pad, sz, Math.max(2, sz * 0.2));
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(ox + pad, oy + pad + sz * 0.8, sz, Math.max(2, sz * 0.2));
+        // 위험 테두리 및 중앙 X 표시
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = Math.max(1, cellSize * 0.06);
+        ctx.strokeRect(ox + pad, oy + pad, sz, sz);
+
+        ctx.beginPath();
+        const m = Math.max(3, sz * 0.25);
+        ctx.moveTo(ox + pad + m, oy + pad + m);
+        ctx.lineTo(ox + pad + sz - m, oy + pad + sz - m);
+        ctx.moveTo(ox + pad + sz - m, oy + pad + m);
+        ctx.lineTo(ox + pad + m, oy + pad + sz - m);
+        ctx.stroke();
+      }
+
+      // 4개 컬러 먹이(①②③④)
+      for (const o of orbs) {
+        o.pulse += 0.1;
+        const col = ORB_COLORS[o.optIdx];
+        const cx = offsetX + (o.x + 0.5) * cellSize;
+        const cy = offsetY + (o.y + 0.5) * cellSize;
+        const rad = Math.max(6, cellSize * 0.43 + Math.sin(o.pulse) * Math.max(0.6, cellSize * 0.05));
+
+        ctx.fillStyle = col.fill + '33';
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad + Math.max(2, cellSize * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = col.fill;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = Math.max(1.2, cellSize * 0.07);
+        ctx.stroke();
+
+        ctx.fillStyle = col.text;
+        ctx.font = `bold ${Math.max(9, Math.floor(cellSize * 0.55))}px Galmuri11, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(col.label, cx, cy + 0.5);
+      }
+
+      // 지렁이 렌더링
+      for (let i = snake.length - 1; i >= 0; i--) {
+        const seg = snake[i];
+        const sx = offsetX + seg.x * cellSize;
+        const sy = offsetY + seg.y * cellSize;
+        const pad = Math.max(0.5, cellSize * (i === 0 ? 0.04 : 0.08));
+        const sz = cellSize - pad * 2;
+
+        if (i === 0) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(sx + pad, sy + pad, sz, sz);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1, cellSize * 0.06);
+          ctx.strokeRect(sx + pad, sy + pad, sz, sz);
+
+          // 픽셀 눈
+          ctx.fillStyle = '#020617';
+          const eyeSize = Math.max(2, Math.floor(cellSize * 0.17));
+          const eyeOff = Math.max(2, Math.floor(cellSize * 0.18));
+          let e1x, e1y, e2x, e2y;
+          if (dir.x === 1) {
+            e1x = sx + cellSize - eyeSize - eyeOff; e1y = sy + eyeOff;
+            e2x = sx + cellSize - eyeSize - eyeOff; e2y = sy + cellSize - eyeSize - eyeOff;
+          } else if (dir.x === -1) {
+            e1x = sx + eyeOff; e1y = sy + eyeOff;
+            e2x = sx + eyeOff; e2y = sy + cellSize - eyeSize - eyeOff;
+          } else if (dir.y === -1) {
+            e1x = sx + eyeOff; e1y = sy + eyeOff;
+            e2x = sx + cellSize - eyeSize - eyeOff; e2y = sy + eyeOff;
+          } else {
+            e1x = sx + eyeOff; e1y = sy + cellSize - eyeSize - eyeOff;
+            e2x = sx + cellSize - eyeSize - eyeOff; e2y = sy + cellSize - eyeSize - eyeOff;
+          }
+          ctx.fillRect(e1x, e1y, eyeSize, eyeSize);
+          ctx.fillRect(e2x, e2y, eyeSize, eyeSize);
+        } else {
+          const alpha = Math.max(0.45, 1 - (i / (snake.length + 6)) * 0.55);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = i % 2 === 0 ? '#10b981' : '#34d399';
+          ctx.fillRect(sx + pad, sy + pad, sz, sz);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#050811';
+          ctx.lineWidth = Math.max(0.6, cellSize * 0.04);
+          ctx.strokeRect(sx + pad, sy + pad, sz, sz);
+        }
+      }
+
+      // 파티클 & 플로팅 텍스트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y -= 0.8; ft.life--;
+        ctx.fillStyle = ft.color;
+        ctx.font = 'bold 12px Galmuri11, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        if (ft.life <= 0) floatTexts.splice(i, 1);
+      }
+    }
+
+    function gameLoop(now) {
+      if (gameRunning && !isPaused && !isGameOver) {
+        if (now - lastTickTime >= stepIntervalMs) {
+          lastTickTime = now;
+          stepSnake();
+        }
+      }
+      drawGame();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // === 키보드 + 모바일 스와이프 ===
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault();
-        if (!isFlipped) flipCard();
-        else if (statusMode === 'MASTERED') nextMasteredCard();
-        else judgeCard(true);
-      } else if (e.key === '1' || e.key === 'ArrowLeft') {
-        if (isFlipped) {
-          if (statusMode === 'MASTERED') unmasterCurrentCard();
-          else judgeCard(false);
-        }
-      } else if (e.key === '2' || e.key === 'ArrowRight') {
-        if (isFlipped) {
-          if (statusMode === 'MASTERED') nextMasteredCard();
-          else judgeCard(true);
-        }
+      }
+      if (isGameOver && (e.key === ' ' || e.key === 'Enter')) {
+        restartFromGameOver();
+        return;
+      }
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setDirection(0, -1);
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setDirection(0, 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setDirection(-1, 0);
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setDirection(1, 0);
+      else if (e.key === ' ' || e.key === 'Enter') {
+        if (!gameRunning && !isGameOver) startGame();
+        else if (e.key === ' ') togglePause();
       }
     });
 
-    init();
+    let touchStartX = 0, touchStartY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length === 0) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.hypot(dx, dy) < 18) return;
+      if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
+      else setDirection(0, dy > 0 ? 1 : -1);
+    }, { passive: true });
+
+    // === HUD & 유틸 ===
+    function updateHUD() {
+      document.getElementById('hud-len').textContent = snake.length;
+      document.getElementById('hud-streak').textContent = streak;
+      document.getElementById('hud-best').textContent = bestByChapter[currentChapter] || 0;
+      const mapEl = document.getElementById('hud-map');
+      if (mapEl) mapEl.textContent = `${cols}×${rows}`;
+    }
+
+    function speakCurrentWord() {
+      if (currentWord) speakText(currentWord.word);
+    }
+
+    function togglePause() {
+      if (!gameRunning || isGameOver) return;
+      isPaused = !isPaused;
+      document.getElementById('btn-pause').textContent = isPaused ? '▶️' : '⏸️';
+      showToast(isPaused ? '⏸️ 일시정지' : '▶️ 재개!');
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').className = soundEnabled
+        ? 'ph-bold ph-speaker-high text-xs'
+        : 'ph-bold ph-speaker-slash text-xs text-slate-500';
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => { el.style.opacity = '0'; }, 1800);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (!gameRunning && !isGameOver) resetSnakeBoard(false);
+    });
+
+    window.onload = function () {
+      loadBest();
+      selectChapter('ALL');
+      requestAnimationFrame(gameLoop);
+    };
   </script>
 </body>
 </html>
