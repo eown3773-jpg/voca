@@ -103,6 +103,33 @@
     .scrollbar-none::-webkit-scrollbar {
       display: none;
     }
+
+    /* 브롤스타즈 스타일 가상 조이스틱 & 액션 버튼 */
+    .brawl-joy-base {
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.25) 35%, rgba(56, 189, 248, 0.22) 100%);
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      box-shadow: 0 0 18px rgba(15, 23, 42, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .brawl-joy-base.active {
+      border-color: rgba(56, 189, 248, 0.92);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45), inset 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+    .brawl-joy-knob {
+      background: radial-gradient(circle at 35% 30%, #f8fafc 0%, #38bdf8 48%, #0284c7 100%);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.65), 0 0 12px rgba(56, 189, 248, 0.55);
+    }
+    .brawl-action-btn {
+      box-shadow: 0 5px 0 rgba(2, 6, 23, 0.72), 0 0 18px rgba(244, 63, 94, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+      touch-action: none;
+    }
+    .brawl-action-btn.pressed {
+      transform: scale(0.92) translateY(2px);
+      box-shadow: 0 2px 0 rgba(2, 6, 23, 0.8), 0 0 24px rgba(253, 224, 71, 0.65), inset 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
   </style>
 </head>
 <body class="h-[100dvh] flex flex-col justify-between overflow-hidden bg-[#070a12]">
@@ -132,6 +159,9 @@
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
+        <button onclick="toggleJoystick()" id="btn-joy-toggle" title="가상 조이스틱 ON/OFF" class="px-1.5 py-1 bg-sky-500/25 border border-sky-400 text-sky-200 rounded-sm text-[10px] font-bold">
+          🕹️
+        </button>
         <button onclick="togglePause()" id="btn-pause" class="px-1.5 py-1 bg-slate-800 border border-slate-500 text-slate-200 rounded-sm text-[10px] font-bold">
           ⏸️
         </button>
@@ -208,6 +238,26 @@
           <span id="flash-word" class="text-[11px] font-bold text-emerald-300 shrink-0">✓ 정답!</span>
           <span id="flash-core" class="text-[10px] text-slate-100 truncate">핵심 뜻</span>
         </div>
+      </div>
+
+      <!-- BRAWL-STYLE MOBILE VIRTUAL JOYSTICK & ACTION PAD -->
+      <div id="brawl-controls" class="absolute inset-0 pointer-events-none z-15">
+        <!-- 좌측 이동 조이스틱 터치 존 (어디를 눌러도 엄지 아래로 따라오는 플로팅 방식) -->
+        <div id="joy-zone" class="absolute left-0 bottom-0 w-1/2 h-[58%] pointer-events-auto" style="touch-action: none;">
+          <div id="joy-base" class="brawl-joy-base absolute left-4 bottom-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center opacity-70 pointer-events-none">
+            <span class="absolute top-1.5 text-[9px] text-slate-300/70 font-bold">▲</span>
+            <span class="absolute bottom-1.5 text-[9px] text-slate-300/70 font-bold">▼</span>
+            <span class="absolute left-2 text-[9px] text-slate-300/70 font-bold">◀</span>
+            <span class="absolute right-2 text-[9px] text-slate-300/70 font-bold">▶</span>
+            <div id="joy-knob" class="brawl-joy-knob w-10 h-10 sm:w-12 sm:h-12 rounded-full pointer-events-none"></div>
+          </div>
+        </div>
+
+        <!-- 우측 액션 버튼 (슈팅: 발사 / 점프: 점프 / 지렁이: 숨김) -->
+        <button id="brawl-action-btn" type="button" class="brawl-action-btn hidden absolute right-5 bottom-5 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-rose-200 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-bold flex flex-col items-center justify-center pointer-events-auto opacity-85">
+          <span id="brawl-action-icon" class="text-xl sm:text-2xl leading-none">🔥</span>
+          <span id="brawl-action-label" class="text-[9px] sm:text-[10px] mt-0.5 tracking-tight">발사</span>
+        </button>
       </div>
     </div>
   </main>
@@ -910,6 +960,21 @@
     // 키보드 연속 입력 상태 (슈팅/점프 부드러운 조작)
     const keysPressed = {};
 
+    // 브롤스타즈 스타일 가상 조이스틱 상태 (멀티터치 포인터 분리 지원)
+    let joystickVisible = true;
+    const joyState = {
+      active: false,
+      pointerId: null,
+      originX: 0,
+      originY: 0,
+      vx: 0,
+      vy: 0,
+      lastSnakeDirKey: '',
+      jumpUpLatch: false,
+      actionHeld: false,
+      actionPointerId: null
+    };
+
     // --- SNAKE 전용 상태 ---
     let baseCols = 12, baseRows = 10;
     let cols = 12, rows = 10;
@@ -991,7 +1056,7 @@
         title: 'SNAKE VOCA',
         colorClass: 'text-emerald-300',
         desc: '영단어의 <strong class="text-amber-300">정답 뜻 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 맵이 확장됩니다!<br><span class="text-rose-300 font-bold">매 스테이지 5번째: 보스 단어전 (연속 정답으로 격파!)</span>',
-        controls: '방향키 / WASD / 화면 탭·스와이프',
+        controls: 'PC: 방향키/WASD  |  모바일: 좌측 조이스틱 드래그·스와이프',
         ready: '🐍 리셋 완료! 단어와 먹이를 확인하세요',
         statLabel: '🐍길이'
       },
@@ -999,7 +1064,7 @@
         title: 'SPACE VOCA',
         colorClass: 'text-sky-300',
         desc: 'UFO 중 <strong class="text-amber-300">정답 뜻 기체</strong>를 격추하세요! 스테이지가 오를수록 탄막이 거세집니다.<br><span class="text-rose-300 font-bold">5번째 라운드: 거대 보스 모선 출격!</span> 탄막을 피하며 단어 뜻을 여러 번 맞혀 격파!',
-        controls: 'PC: ←/→ 이동 · Space/↑ 발사  |  모바일: 기체 탭/드래그',
+        controls: 'PC: ←/→ 이동 · Space 발사  |  모바일: 왼손 조이스틱 + 오른손 🔥발사',
         ready: '🚀 출격 대기! 정답 UFO를 조준하세요',
         statLabel: '🔫화력'
       },
@@ -1007,7 +1072,7 @@
         title: 'SUPER VOCA',
         colorClass: 'text-amber-300',
         desc: '공중의 <strong class="text-amber-300">정답 ? 블록</strong>을 박치기하고 <strong class="text-emerald-300">초록 토관</strong>으로 다음 방으로 넘어가세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span> 단어 뜻을 여러 번 맞혀 격파!',
-        controls: 'PC: ←/→ 이동 · Space/↑ 점프  |  모바일: ? 블록·토관 탭으로 자동 이동!',
+        controls: 'PC: ←/→ 이동 · Space 점프  |  모바일: 왼손 조이스틱 + 오른손 ⬆점프',
         ready: '🍄 방 진입 완료! 정답 ? 블록을 확인하세요',
         statLabel: '🍄처치'
       }
@@ -1149,6 +1214,7 @@
       document.getElementById('ready-banner').classList.add('hidden');
       document.getElementById('gameover-modal').classList.add('hidden');
       document.getElementById('start-overlay').classList.remove('hidden');
+      updateJoystickUIForMode();
       updateHUD();
     }
 
@@ -1793,6 +1859,10 @@
         shooter.px += moveSpd;
         shooter.targetX = null;
       }
+      if (joyState.active && Math.abs(joyState.vx) > 0.12) {
+        shooter.px += joyState.vx * 6.4;
+        shooter.targetX = null;
+      }
       if (shooter.targetX !== null) {
         const diff = shooter.targetX - shooter.px;
         if (Math.abs(diff) > 3) shooter.px += Math.sign(diff) * Math.min(Math.abs(diff), 7.8);
@@ -1832,7 +1902,7 @@
         if (ex.life <= 0) shooter.explosions.splice(i, 1);
       }
 
-      if (keysPressed['Space'] || keysPressed['ArrowUp'] || keysPressed['KeyW']) {
+      if (keysPressed['Space'] || keysPressed['ArrowUp'] || keysPressed['KeyW'] || joyState.actionHeld) {
         firePlayerLaser();
       }
 
@@ -2130,8 +2200,9 @@
       const maxSpd = 4.6;
       const moveLeft = keysPressed['ArrowLeft'] || keysPressed['KeyA'];
       const moveRight = keysPressed['ArrowRight'] || keysPressed['KeyD'];
+      const joyMove = joyState.active && Math.abs(joyState.vx) > 0.16;
 
-      if (moveLeft || moveRight) {
+      if (moveLeft || moveRight || joyMove) {
         mario.autoTargetX = null;
         mario.autoJumpReady = false;
       }
@@ -2142,6 +2213,10 @@
       } else if (moveRight) {
         mario.vx = Math.min(maxSpd, mario.vx + 0.9);
         mario.facing = 1;
+      } else if (joyMove) {
+        const targetVx = joyState.vx * maxSpd * 1.08;
+        mario.vx += (targetVx - mario.vx) * 0.35;
+        mario.facing = joyState.vx > 0 ? 1 : -1;
       } else if (mario.autoTargetX !== null) {
         const dx = mario.autoTargetX - mario.px;
         if (Math.abs(dx) > 6) {
@@ -2162,6 +2237,15 @@
       }
 
       // 2) 코요테 타임 & 점프 버퍼
+      if (joyState.active && joyState.vy < -0.68) {
+        if (!joyState.jumpUpLatch) {
+          requestMarioJump();
+          joyState.jumpUpLatch = true;
+        }
+      } else {
+        joyState.jumpUpLatch = false;
+      }
+
       if (mario.onGround) mario.coyoteTimer = 8;
       else if (mario.coyoteTimer > 0) mario.coyoteTimer--;
 
@@ -3390,6 +3474,195 @@
       handleCanvasTap(e.clientX, e.clientY);
     });
 
+    // === 브롤스타즈 스타일 가상 조이스틱 & 액션 버튼 컨트롤러 ===
+    function updateJoystickUIForMode() {
+      const wrap = document.getElementById('brawl-controls');
+      const actionBtn = document.getElementById('brawl-action-btn');
+      const actionIcon = document.getElementById('brawl-action-icon');
+      const actionLabel = document.getElementById('brawl-action-label');
+      const toggleBtn = document.getElementById('btn-joy-toggle');
+
+      if (wrap) wrap.classList.toggle('hidden', !joystickVisible);
+      if (toggleBtn) {
+        toggleBtn.className = joystickVisible
+          ? 'px-1.5 py-1 bg-sky-500/25 border border-sky-400 text-sky-200 rounded-sm text-[10px] font-bold'
+          : 'px-1.5 py-1 bg-slate-800 border border-slate-600 text-slate-500 rounded-sm text-[10px] font-bold';
+      }
+      if (!actionBtn) return;
+
+      if (currentMode === 'SNAKE') {
+        actionBtn.classList.add('hidden');
+      } else if (currentMode === 'SHOOTER') {
+        actionBtn.classList.remove('hidden');
+        actionBtn.className = 'brawl-action-btn absolute right-5 bottom-5 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-rose-200 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-bold flex flex-col items-center justify-center pointer-events-auto opacity-85';
+        actionIcon.textContent = '🔥';
+        actionLabel.textContent = '발사';
+      } else {
+        actionBtn.classList.remove('hidden');
+        actionBtn.className = 'brawl-action-btn absolute right-5 bottom-5 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-400 to-orange-600 text-slate-950 font-bold flex flex-col items-center justify-center pointer-events-auto opacity-85';
+        actionIcon.textContent = '⬆';
+        actionLabel.textContent = '점프';
+      }
+    }
+
+    function toggleJoystick() {
+      joystickVisible = !joystickVisible;
+      resetJoystickVisual();
+      updateJoystickUIForMode();
+      showToast(joystickVisible ? '🕹️ 가상 조이스틱 ON' : '🕹️ 가상 조이스틱 OFF');
+    }
+
+    function resetJoystickVisual() {
+      const base = document.getElementById('joy-base');
+      const knob = document.getElementById('joy-knob');
+      const actionBtn = document.getElementById('brawl-action-btn');
+      joyState.active = false;
+      joyState.pointerId = null;
+      joyState.vx = 0;
+      joyState.vy = 0;
+      joyState.lastSnakeDirKey = '';
+      joyState.jumpUpLatch = false;
+      joyState.actionHeld = false;
+      joyState.actionPointerId = null;
+      if (base) {
+        base.classList.remove('active');
+        base.style.left = '16px';
+        base.style.bottom = '16px';
+        base.style.top = '';
+        base.style.opacity = '0.7';
+      }
+      if (knob) {
+        knob.style.transform = 'translate(0px, 0px)';
+      }
+      if (actionBtn) {
+        actionBtn.classList.remove('pressed');
+      }
+    }
+
+    function initBrawlJoystick() {
+      const zone = document.getElementById('joy-zone');
+      const base = document.getElementById('joy-base');
+      const knob = document.getElementById('joy-knob');
+      const actionBtn = document.getElementById('brawl-action-btn');
+      if (!zone || !base || !knob || !actionBtn) return;
+
+      const getMaxRadius = () => Math.max(30, (base.offsetWidth || 96) * 0.38);
+
+      const updateStickFromPointer = (clientX, clientY) => {
+        const dx = clientX - joyState.originX;
+        const dy = clientY - joyState.originY;
+        const maxR = getMaxRadius();
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(dist, maxR);
+        const ang = Math.atan2(dy, dx);
+        const kx = Math.cos(ang) * clamped;
+        const ky = Math.sin(ang) * clamped;
+
+        knob.style.transform = `translate(${kx}px, ${ky}px)`;
+        joyState.vx = kx / maxR;
+        joyState.vy = ky / maxR;
+
+        // 지렁이 모드: 데드존(35%) 이상 기울이면 4방향 즉시 전환
+        if (currentMode === 'SNAKE' && dist / maxR >= 0.35) {
+          let nx = 0, ny = 0;
+          if (Math.abs(joyState.vx) >= Math.abs(joyState.vy)) {
+            nx = joyState.vx > 0 ? 1 : -1;
+          } else {
+            ny = joyState.vy > 0 ? 1 : -1;
+          }
+          const key = `${nx},${ny}`;
+          if (joyState.lastSnakeDirKey !== key) {
+            joyState.lastSnakeDirKey = key;
+            setDirection(nx, ny);
+          }
+        }
+      };
+
+      zone.addEventListener('pointerdown', (e) => {
+        if (!joystickVisible || !gameRunning || isPaused || isGameOver) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (joyState.pointerId !== null) return;
+
+        zone.setPointerCapture(e.pointerId);
+        joyState.active = true;
+        joyState.pointerId = e.pointerId;
+        joyState.lastSnakeDirKey = '';
+
+        // 브롤스타즈식 플로팅 리센터: 누른 손가락 위치에 조이스틱 중심을 자연스럽게 배치
+        const zoneRect = zone.getBoundingClientRect();
+        const halfW = (base.offsetWidth || 96) / 2;
+        const halfH = (base.offsetHeight || 96) / 2;
+        const localX = Math.max(halfW + 4, Math.min(zoneRect.width - halfW - 4, e.clientX - zoneRect.left));
+        const localY = Math.max(halfH + 4, Math.min(zoneRect.height - halfH - 4, e.clientY - zoneRect.top));
+
+        base.style.left = `${localX - halfW}px`;
+        base.style.top = `${localY - halfH}px`;
+        base.style.bottom = 'auto';
+        base.style.opacity = '0.95';
+        base.classList.add('active');
+
+        joyState.originX = zoneRect.left + localX;
+        joyState.originY = zoneRect.top + localY;
+        updateStickFromPointer(e.clientX, e.clientY);
+      });
+
+      zone.addEventListener('pointermove', (e) => {
+        if (!joyState.active || e.pointerId !== joyState.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateStickFromPointer(e.clientX, e.clientY);
+      });
+
+      const releaseStick = (e) => {
+        if (e.pointerId !== joyState.pointerId) return;
+        e.stopPropagation();
+        joyState.active = false;
+        joyState.pointerId = null;
+        joyState.vx = 0;
+        joyState.vy = 0;
+        joyState.lastSnakeDirKey = '';
+        joyState.jumpUpLatch = false;
+        base.classList.remove('active');
+        base.style.left = '16px';
+        base.style.bottom = '16px';
+        base.style.top = '';
+        base.style.opacity = '0.7';
+        knob.style.transform = 'translate(0px, 0px)';
+      };
+
+      zone.addEventListener('pointerup', releaseStick);
+      zone.addEventListener('pointercancel', releaseStick);
+
+      // 우측 액션 버튼 (멀티터치 독립 처리: 왼손 조이스틱과 동시에 누를 수 있음)
+      actionBtn.addEventListener('pointerdown', (e) => {
+        if (!joystickVisible || !gameRunning || isPaused || isGameOver) return;
+        e.preventDefault();
+        e.stopPropagation();
+        actionBtn.setPointerCapture(e.pointerId);
+        joyState.actionHeld = true;
+        joyState.actionPointerId = e.pointerId;
+        actionBtn.classList.add('pressed');
+
+        if (currentMode === 'SHOOTER') {
+          firePlayerLaser();
+        } else if (currentMode === 'MARIO') {
+          requestMarioJump();
+        }
+      });
+
+      const releaseAction = (e) => {
+        if (e.pointerId !== joyState.actionPointerId) return;
+        e.stopPropagation();
+        joyState.actionHeld = false;
+        joyState.actionPointerId = null;
+        actionBtn.classList.remove('pressed');
+      };
+
+      actionBtn.addEventListener('pointerup', releaseAction);
+      actionBtn.addEventListener('pointercancel', releaseAction);
+    }
+
     // === HUD & 유틸 ===
     function updateHUD() {
       document.getElementById('hud-stage').textContent = stage;
@@ -3454,6 +3727,7 @@
 
     window.onload = function () {
       loadBest();
+      initBrawlJoystick();
       selectChapter('ALL');
       selectMode('SNAKE');
       requestAnimationFrame(gameLoop);
