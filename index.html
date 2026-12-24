@@ -71,7 +71,6 @@
       display: block;
       width: 100%;
       height: 100%;
-      image-rendering: pixelated;
       touch-action: none;
     }
 
@@ -148,7 +147,7 @@
   </header>
 
   <!-- SNAKE ARENA CANVAS -->
-  <main class="flex-1 min-h-0 max-w-2xl mx-auto w-full px-2 py-0.5 relative flex flex-col">
+  <main class="flex-1 min-h-0 max-w-2xl mx-auto w-full px-2 pt-0.5 pb-2 relative flex flex-col">
     <div id="canvas-container" class="rpg-window flex-1 min-h-0 relative overflow-hidden bg-slate-950">
       <canvas id="game-canvas"></canvas>
       <div id="hit-flash" class="absolute inset-0 pointer-events-none opacity-0 z-20"></div>
@@ -157,7 +156,7 @@
       <div id="start-overlay" class="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center p-4 text-center gap-3 z-10">
         <div class="text-emerald-300 font-pixel-en text-sm sm:text-base tracking-wider">SNAKE VOCA</div>
         <p class="text-xs text-slate-200 leading-relaxed max-w-xs">
-          영단어의 <strong class="text-amber-300">정답 번호(①②③④) 먹이</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵이 줌아웃되며 확장</strong>됩니다!<br>
+          영단어의 <strong class="text-amber-300">정답 뜻이 붙은 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵이 줌아웃되며 확장</strong>됩니다!<br>
           <span class="text-rose-400 font-bold">오답 · 벽 · 꼬리 충돌 시 즉시 리셋!</span>
         </p>
         <div class="text-[10px] text-slate-400">방향키 / WASD / 화면 탭·스와이프</div>
@@ -185,28 +184,6 @@
       </div>
     </div>
   </main>
-
-  <!-- BOTTOM: 4 COLOR-CODED CHOICES + COMPACT D-PAD -->
-  <footer class="pb-2 pt-1 px-2 max-w-2xl mx-auto w-full shrink-0 z-20 space-y-1.5">
-    <div id="choices-grid" class="grid grid-cols-2 gap-1.5">
-      <div id="opt-0" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-rose-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
-        <span class="px-1 py-0.5 bg-rose-500 text-white font-bold rounded-sm text-[9px] shrink-0">1</span>
-        <span id="opt-text-0" class="text-slate-100 line-clamp-2">보기 1</span>
-      </div>
-      <div id="opt-1" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-sky-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
-        <span class="px-1 py-0.5 bg-sky-500 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">2</span>
-        <span id="opt-text-1" class="text-slate-100 line-clamp-2">보기 2</span>
-      </div>
-      <div id="opt-2" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-emerald-500 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
-        <span class="px-1 py-0.5 bg-emerald-500 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">3</span>
-        <span id="opt-text-2" class="text-slate-100 line-clamp-2">보기 3</span>
-      </div>
-      <div id="opt-3" class="rpg-window-dark px-2 py-1.5 border-l-4 border-l-amber-400 flex items-start gap-1.5 text-[10px] sm:text-[11px] leading-tight">
-        <span class="px-1 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-sm text-[9px] shrink-0">4</span>
-        <span id="opt-text-3" class="text-slate-100 line-clamp-2">보기 4</span>
-      </div>
-    </div>
-  </footer>
 
   <!-- GAME OVER / RESET MODAL -->
   <div id="gameover-modal" class="fixed inset-0 bg-black/88 z-50 hidden flex items-center justify-center p-3">
@@ -853,6 +830,7 @@
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
     let viewW = 500, viewH = 340;
+    let dpr = 1;
     let baseCols = 12, baseRows = 10;
     let cols = 12, rows = 10;
     let renderCols = 12, renderRows = 10; // 부드러운 줌아웃 보간용
@@ -905,8 +883,10 @@
       const rect = box.getBoundingClientRect();
       viewW = Math.max(260, Math.floor(rect.width));
       viewH = Math.max(200, Math.floor(rect.height));
-      canvas.width = viewW;
-      canvas.height = viewH;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // 화면 비율에 맞는 초기(작은) 맵 크기 설정
       if (viewW >= viewH * 1.15) {
@@ -1121,16 +1101,32 @@
       };
 
       orbs = [];
+      // 4개 먹이 + 한글 뜻 라벨이 서로 겹치지 않도록 4분면으로 분산 배치
+      const quadrants = shuffleArray([0, 1, 2, 3]);
+      const midX = Math.floor(cols / 2);
+      const midY = Math.floor(rows / 2);
+
       for (let i = 0; i < 4; i++) {
+        const q = quadrants[i];
+        const minX = (q % 2 === 0) ? 0 : midX;
+        const maxX = (q % 2 === 0) ? Math.max(1, midX) : cols;
+        const minY = (q < 2) ? 0 : midY;
+        const maxY = (q < 2) ? Math.max(1, midY) : rows;
+
         let placed = false;
-        for (let tries = 0; tries < 120; tries++) {
-          const ox = Math.floor(Math.random() * cols);
-          const oy = Math.floor(Math.random() * rows);
+        for (let tries = 0; tries < 140; tries++) {
+          const useQuad = tries < 80;
+          const ox = useQuad
+            ? minX + Math.floor(Math.random() * Math.max(1, maxX - minX))
+            : Math.floor(Math.random() * cols);
+          const oy = useQuad
+            ? minY + Math.floor(Math.random() * Math.max(1, maxY - minY))
+            : Math.floor(Math.random() * rows);
           const key = `${ox},${oy}`;
           if (forbidden.has(key)) continue;
-          if (!hasEnoughExits(ox, oy) && tries < 90) continue;
-          const tooClose = orbs.some(o => Math.abs(o.x - ox) + Math.abs(o.y - oy) < 3);
-          if (tooClose && tries < 70) continue;
+          if (!hasEnoughExits(ox, oy) && tries < 100) continue;
+          const tooClose = orbs.some(o => Math.abs(o.x - ox) < 3 && Math.abs(o.y - oy) < 2);
+          if (tooClose && tries < 95) continue;
           forbidden.add(key);
           orbs.push({ x: ox, y: oy, optIdx: i, pulse: Math.random() * Math.PI * 2 });
           placed = true;
@@ -1319,8 +1315,39 @@
       ctx.closePath();
     }
 
+    // 먹이 옆에 붙는 한글 뜻 말풍선 줄바꿈 유틸 (최대 2줄)
+    function wrapOrbText(text, maxWidth) {
+      if (!text) return [''];
+      if (ctx.measureText(text).width <= maxWidth) return [text];
+
+      const lines = [];
+      let current = '';
+      for (const ch of text) {
+        const next = current + ch;
+        if (ctx.measureText(next).width > maxWidth && current.length > 0) {
+          lines.push(current.trim());
+          current = ch.trimStart();
+          if (lines.length === 1) continue;
+          break;
+        } else {
+          current = next;
+        }
+      }
+      if (lines.length < 2 && current) {
+        lines.push(current.trim());
+      } else if (lines.length === 2 && current) {
+        let last = lines[1];
+        while (last.length > 1 && ctx.measureText(last + '…').width > maxWidth) {
+          last = last.slice(0, -1);
+        }
+        lines[1] = last + '…';
+      }
+      return lines;
+    }
+
     // === 고해상도 스타일라이즈드 아케이드 렌더링 ===
     function drawGame(now = performance.now()) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       updateCameraMetrics(false);
 
       const T = activeTheme;
@@ -1517,6 +1544,68 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(col.label, cx, cy + 0.5);
+      }
+
+      // 4-2) 각 먹이 바로 옆에 한글 뜻 말풍선 표시
+      const labelFontSize = viewW < 420 ? 10 : 11;
+      const lineH = labelFontSize + 3.5;
+      const maxTextW = Math.min(148, Math.max(96, viewW * 0.34));
+      ctx.font = `bold ${labelFontSize}px Galmuri11, "Apple SD Gothic Neo", sans-serif`;
+
+      for (const o of orbs) {
+        const opt = currentOptions[o.optIdx];
+        if (!opt || !opt.text) continue;
+        const col = ORB_COLORS[o.optIdx];
+        const cx = offsetX + (o.x + 0.5) * cellSize;
+        const baseCy = offsetY + (o.y + 0.5) * cellSize;
+        const bob = Math.sin(o.pulse) * Math.max(1.2, cellSize * 0.065);
+        const cy = baseCy + bob - cellSize * 0.04;
+        const rad = Math.max(8, cellSize * 0.41);
+
+        const lines = wrapOrbText(opt.text, maxTextW);
+        let textW = 0;
+        for (const line of lines) {
+          textW = Math.max(textW, ctx.measureText(line).width);
+        }
+
+        const padX = 7;
+        const padY = 4;
+        const boxW = textW + padX * 2;
+        const boxH = lines.length * lineH + padY * 2 - 2;
+
+        // 기본은 먹이 아래쪽, 바닥에 가까우면 위쪽으로 자동 배치
+        let boxY = cy + rad + 5;
+        let isAbove = false;
+        if (boxY + boxH > viewH - 6) {
+          boxY = cy - rad - boxH - 5;
+          isAbove = true;
+        }
+        boxY = Math.max(6, Math.min(viewH - boxH - 6, boxY));
+        const boxX = Math.max(6, Math.min(viewW - boxW - 6, cx - boxW / 2));
+
+        // 먹이와 말풍선을 잇는 짧은 컬러 연결선
+        ctx.strokeStyle = col.fill;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, isAbove ? cy - rad : cy + rad);
+        ctx.lineTo(Math.max(boxX + 6, Math.min(boxX + boxW - 6, cx)), isAbove ? boxY + boxH : boxY);
+        ctx.stroke();
+
+        // 말풍선 배경 & 컬러 테두리
+        drawRoundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fillStyle = 'rgba(7, 10, 18, 0.86)';
+        ctx.fill();
+        ctx.strokeStyle = col.fill;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // 한글 뜻 텍스트
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], boxX + boxW / 2, boxY + padY + lineH * (li + 0.5) - 1);
+        }
       }
 
       // 5) 지렁이 몸통 & 머리 (60fps 보간 + 화이트 플래시)
