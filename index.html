@@ -136,47 +136,47 @@
     body.is-landscape #top-header,
     body.is-landscape #arena-main {
       max-width: none !important;
-      padding-left: 0.5rem;
-      padding-right: 0.5rem;
+      padding-left: 0.45rem;
+      padding-right: 0.45rem;
     }
     body.is-landscape #top-header {
-      padding-top: 0.25rem;
-      padding-bottom: 0.25rem;
+      padding-top: max(0.2rem, env(safe-area-inset-top));
+      padding-bottom: 0.2rem;
       display: flex;
-      flex-wrap: nowrap;
-      align-items: center;
-      gap: 0.35rem;
+      flex-direction: column;
+      gap: 0.2rem;
     }
     body.is-landscape #top-header > * {
       margin-top: 0 !important;
     }
     body.is-landscape #hud-bar {
-      padding: 0.25rem 0.45rem;
-      flex-shrink: 0;
+      width: 100%;
+      padding: 0.2rem 0.4rem;
+      flex-wrap: nowrap;
+      overflow-x: auto;
     }
     body.is-landscape #chapter-bar {
       display: none !important;
     }
     body.is-landscape #word-bar {
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 0.25rem 0.6rem;
+      width: 100%;
+      padding: 0.22rem 0.55rem;
     }
     body.is-landscape #q-word {
-      font-size: 0.95rem;
-      line-height: 1.25rem;
+      font-size: 0.9rem;
+      line-height: 1.2rem;
     }
     body.is-landscape #arena-main {
-      padding-bottom: 0.35rem;
+      padding-bottom: 0.3rem;
     }
   </style>
 </head>
 <body class="h-[100dvh] flex flex-col justify-between overflow-hidden bg-[#070a12]">
 
   <!-- TOP HUD BAR -->
-  <header id="top-header" class="pt-1.5 pb-1 px-2 max-w-2xl mx-auto w-full z-20 space-y-1 shrink-0">
+  <header id="top-header" class="pt-[max(0.375rem,env(safe-area-inset-top))] pb-1 px-2 max-w-2xl mx-auto w-full z-20 space-y-1 shrink-0">
     <!-- 3-IN-1 GAME MODE SELECTOR + STAGE PROGRESS -->
-    <div id="hud-bar" class="rpg-window px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
+    <div id="hud-bar" class="rpg-window scrollbar-none px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex items-center gap-1 shrink-0">
         <button onclick="selectMode('SNAKE')" id="mode-btn-SNAKE" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-emerald-400 text-slate-950 border border-emerald-200 transition-colors">🐍 지렁이</button>
         <button onclick="selectMode('SHOOTER')" id="mode-btn-SHOOTER" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-slate-900 text-slate-300 border border-slate-700 hover:border-sky-400 transition-colors">🚀 슈팅</button>
@@ -226,12 +226,12 @@
     </div>
 
     <!-- CURRENT ENGLISH WORD BAR -->
-    <div id="word-bar" class="rpg-window-dark px-3 py-2 flex items-center justify-between gap-2">
+    <div id="word-bar" class="rpg-window-dark border-amber-400/50 px-2.5 py-1.5 flex items-center justify-between gap-2 w-full">
       <div class="flex items-center gap-2 min-w-0 flex-1">
         <span id="q-badge" class="px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[9px] font-bold rounded-sm shrink-0">CH1</span>
-        <span id="q-word" class="text-base sm:text-lg font-bold text-amber-300 truncate">attitude</span>
+        <span id="q-word" class="text-sm sm:text-lg font-bold text-amber-300 leading-tight truncate">attitude</span>
       </div>
-      <button onclick="speakCurrentWord()" class="px-2.5 py-1 bg-slate-800 border border-slate-500 rounded-sm text-amber-300 text-xs font-bold shrink-0 flex items-center gap-1">
+      <button onclick="speakCurrentWord()" class="px-2 py-1 bg-slate-800 border border-slate-500 rounded-sm text-amber-300 text-xs font-bold shrink-0 flex items-center gap-1">
         <i class="ph-bold ph-speaker-high"></i>
       </button>
     </div>
@@ -953,8 +953,14 @@
       shooter.px = Math.max(26, Math.min(viewW - 26, shooter.px || viewW / 2));
       mario.groundY = viewH - 36;
       mario.doorX = viewW - 36;
-      mario.doorY = Math.max(76, Math.min(138, mario.groundY - 96));
+      mario.doorY = getMarioHoopY();
       updateCameraMetrics(true);
+    }
+
+    // 화면 높이에 맞춰 농구골대 공중 높이 계산
+    function getMarioHoopY() {
+      const elev = Math.min(152, Math.max(108, viewH * 0.42));
+      return Math.max(62, mario.groundY - elev);
     }
 
     // === 모드 & 챕터 전환 ===
@@ -1090,7 +1096,7 @@
       mario.autoJumpReady = false;
       mario.doorOpen = false;
       mario.doorX = viewW - 36;
-      mario.doorY = Math.max(76, Math.min(138, mario.groundY - 96));
+      mario.doorY = getMarioHoopY();
       mario.doorAnim = 0;
       mario.doorIsStageUp = false;
       mario.transitionTimer = 0;
@@ -1258,7 +1264,7 @@
         : currentMode === 'SNAKE'
         ? `+2 🔥${streak}`
         : currentMode === 'MARIO'
-        ? `🏀 골대 개방! 덩크 →`
+        ? `🏀 점프력 UP! 골대 덩크 →`
         : `💥 NICE! 🔥${streak}`;
       floatTexts.push({ x: px, y: py - 12, text: tag, color: '#fde68a', life: 40 });
 
@@ -1281,7 +1287,7 @@
         mario.doorOpen = true;
         mario.doorAnim = 0;
         mario.doorX = viewW - 36;
-        mario.doorY = Math.max(76, Math.min(138, mario.groundY - 96));
+        mario.doorY = getMarioHoopY();
         mario.doorIsStageUp = clearedStage;
         mario.coins.push({ x: px, y: py - 18, vy: -7.5, life: 38, spin: 0 });
         for (const m of mario.mushrooms) {
@@ -1651,7 +1657,7 @@
       mario.doorOpen = false;
       mario.doorAnim = 0;
       mario.doorX = viewW - 36;
-      mario.doorY = Math.max(76, Math.min(138, mario.groundY - 96));
+      mario.doorY = getMarioHoopY();
       mario.doorIsStageUp = false;
 
       if (!keepBoss) {
@@ -1668,8 +1674,8 @@
       const leftMargin = Math.max(46, viewW * 0.12);
       const rightMargin = Math.max(76, viewW * 0.19);
       const spacing = Math.max(54, (viewW - leftMargin - rightMargin) / 3);
-      const jumpClearance = Math.min(104, Math.max(84, viewH * 0.32));
-      const blockY = Math.max(72, mario.groundY - jumpClearance);
+      const jumpClearance = Math.min(132, Math.max(106, viewH * 0.42));
+      const blockY = Math.max(56, mario.groundY - jumpClearance);
 
       for (let i = 0; i < 4; i++) {
         const bx = leftMargin + spacing * i;
@@ -1678,8 +1684,8 @@
       }
 
       if (stage >= 2) {
-        mario.platforms.push({ x: viewW * 0.28, y: mario.groundY - 46, w: 66, h: 10 });
-        mario.platforms.push({ x: viewW * 0.68, y: mario.groundY - 46, w: 66, h: 10 });
+        mario.platforms.push({ x: viewW * 0.28, y: mario.groundY - 56, w: 66, h: 10 });
+        mario.platforms.push({ x: viewW * 0.68, y: mario.groundY - 56, w: 66, h: 10 });
       }
 
       if (!keepBoss) {
@@ -1766,12 +1772,21 @@
       if (mario.jumpBuffer > 0) mario.jumpBuffer--;
 
       if (mario.jumpBuffer > 0 && mario.coyoteTimer > 0) {
-        mario.vy = -9.6;
+        if (mario.doorOpen) {
+          // 정답 후 골대 개방 시: 농구골대 높이까지 여유롭게 닿는 슈퍼 덩크 점프!
+          const neededRise = Math.max(125, (mario.groundY - mario.doorY) + 34);
+          mario.vy = -Math.max(12.2, Math.sqrt(neededRise));
+          playSfx('combo');
+          spawnParticles(mario.px, mario.py, '#fb923c', 12);
+        } else {
+          // 일반 상태: 높아진 ? 블록에 딱 닿는 쾌적한 점프
+          mario.vy = -10.3;
+          playSfx('jump');
+          spawnParticles(mario.px, mario.py, '#fde68a', 6);
+        }
         mario.onGround = false;
         mario.coyoteTimer = 0;
         mario.jumpBuffer = 0;
-        playSfx('jump');
-        spawnParticles(mario.px, mario.py, '#fde68a', 6);
       }
 
       // 3) 중력 & 착지
@@ -1822,7 +1837,7 @@
       if (mario.doorOpen && mario.doorAnim >= 0.45) {
         const rimX = mario.doorX - 12;
         const rimY = mario.doorY;
-        if (Math.hypot(mario.px - rimX, (mario.py - 16) - rimY) < 30) {
+        if (Math.hypot(mario.px - rimX, (mario.py - 16) - rimY) < 34) {
           playSfx('pipe');
           spawnParticles(rimX, rimY, mario.doorIsStageUp ? '#fde047' : '#fb923c', 24);
           floatTexts.push({ x: rimX - 8, y: rimY - 18, text: '🏀 SLAM DUNK!', color: '#fde047', life: 32 });
@@ -2435,6 +2450,15 @@
       // 플레이어 캐릭터
       ctx.save();
       ctx.translate(mario.px, mario.py);
+      if (mario.doorOpen) {
+        // 덩크 슈퍼 점프 활성화 오라
+        const auraR = 19 + Math.sin(now * 0.015) * 2.5;
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -14, auraR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#ef4444';
       drawRoundRect(-10, -28, 20, 12, 4); ctx.fill();
       ctx.fillStyle = '#fde68a';
