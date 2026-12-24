@@ -561,6 +561,32 @@
       { bg: '#110609', gridA: '#1f0d13', gridB: '#29121a', border: '#fb7185', accent: '#f59e0b' }
     ];
 
+    // === 3종 모드별 동적 맵 변형 템플릿 ===
+    const SNAKE_MAPS = [
+      { id: 'classic', name: '클래식 광장' },
+      { id: 'octagon', name: '팔각 아레나' },
+      { id: 'cross', name: '십자 요새' },
+      { id: 'hourglass', name: '모래시계' },
+      { id: 'pillars', name: '네 기둥 신전' },
+      { id: 'gate', name: '중앙 성문' },
+      { id: 'bunker', name: '엇갈린 벙커' }
+    ];
+
+    const SHOOTER_SECTORS = [
+      { id: 'nebula', name: '성운 평원', bgTop: '#040610', bgBot: '#0b1026', glow: 'rgba(139,92,246,0.18)', wall: '#38bdf8' },
+      { id: 'canyon', name: '협곡 회랑', bgTop: '#0b0612', bgBot: '#1d0d24', glow: 'rgba(236,72,153,0.16)', wall: '#f472b6' },
+      { id: 'asteroid', name: '운석 방패존', bgTop: '#030b14', bgBot: '#0a1f2e', glow: 'rgba(56,189,248,0.16)', wall: '#38bdf8' },
+      { id: 'warp', name: '워프 게이트', bgTop: '#060c0f', bgBot: '#091f1c', glow: 'rgba(52,211,153,0.16)', wall: '#34d399' }
+    ];
+
+    const MARIO_MAPS = [
+      { id: 'twin', name: '쌍둥이 발판', skyTop: '#0f172a', skyBot: '#1e293b', grass: '#16a34a', dirt: '#78350f', platTop: '#22c55e', platBody: '#92400e', trim: '#fbbf24' },
+      { id: 'pyramid', name: '피라미드 탑', skyTop: '#1e1028', skyBot: '#3b1c32', grass: '#eab308', dirt: '#713f12', platTop: '#facc15', platBody: '#854d0e', trim: '#fde68a' },
+      { id: 'stairs', name: '계단 언덕', skyTop: '#06201a', skyBot: '#113a2e', grass: '#10b981', dirt: '#4d2c19', platTop: '#34d399', platBody: '#6b3e26', trim: '#a7f3d0' },
+      { id: 'bridge', name: '공중 브리지', skyTop: '#081b2e', skyBot: '#153452', grass: '#38bdf8', dirt: '#334155', platTop: '#7dd3fc', platBody: '#475569', trim: '#bae6fd' },
+      { id: 'zigzag', name: '지그재그 협곡', skyTop: '#220b12', skyBot: '#3d1520', grass: '#f97316', dirt: '#5c2414', platTop: '#fb923c', platBody: '#7c2d12', trim: '#fdba74' }
+    ];
+
     // === 저장소 & 공통 상태 ===
     const STORAGE_KEY_BEST = 'voca_arcade_best_v2';
     let bestByModeChapter = {};
@@ -633,6 +659,9 @@
     let growPending = 0;
     let orbs = [];
     let obstacles = [];
+    let snakeMapIdx = 0;
+    let snakeMapWalls = new Set(); // 외곽 깎인 칸/구조물 벽 ("x,y")
+    let snakeVoidCells = new Set(); // 팔각/십자/모래시계 바깥 빈 공간 ("x,y")
     let lastTickTime = 0;
     let stepIntervalMs = 190;
 
@@ -641,10 +670,11 @@
       px: 250, py: 320, vx: 0, bank: 0, recoil: 0, muzzleFlash: 0,
       fireCd: 0, powerLevel: 1, shield: 1, invuln: 0, warpBoost: 0,
       bullets: [], enemyBullets: [], enemies: [], stars: [],
+      sectorIdx: 0, formationIdx: 0, canyonInset: 0, shields: [],
       bossX: 250, bossY: 66, bossDir: 1, bossFireCd: 65, bossHitFlash: 0
     };
 
-    // === MARIO 상태 (메이플식 다층 발판 + 사다리 + 움직이는 블록 + 2단 점프 + 농구골대 덩크) ===
+    // === MARIO 상태 (메이플식 다층 발판 + 사다리 + 동적 맵 5종 + 움직이는 블록 + 2단 점프 + 농구골대 덩크) ===
     const mario = {
       px: 90, py: 280, vx: 0, vy: 0, facing: 1,
       groundY: 320, onGround: true, coyoteTimer: 0, jumpBuffer: 0,
@@ -652,7 +682,7 @@
       onLadder: false,
       activeLadder: null,
       dropThroughTimer: 0,
-      invuln: 0, stomps: 0, roomNum: 1,
+      invuln: 0, stomps: 0, roomNum: 1, mapIdx: 0,
       autoTargetX: null, autoJumpReady: false,
       blocks: [], platforms: [], ladders: [], mushrooms: [], coins: [], clouds: [],
       fireballs: [], homingStars: [],
@@ -666,7 +696,7 @@
       SNAKE: {
         title: 'SNAKE VOCA',
         colorClass: 'text-emerald-300',
-        desc: '영단어의 <strong class="text-amber-300">정답 뜻 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 맵이 확장됩니다!<br><span class="text-rose-300 font-bold">매 스테이지 5번째: 보스 단어전 (연속 정답으로 격파!)</span>',
+        desc: '영단어의 <strong class="text-amber-300">정답 뜻 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵 모양이 매 라운드 변형</strong>됩니다!<br><span class="text-rose-300 font-bold">매 스테이지 5번째: 보스 단어전 (연속 정답으로 격파!)</span>',
         controls: 'PC: 방향키/WASD  |  세로: 탭·스와이프  |  가로: 가상 조이스틱',
         ready: '🐍 리셋 완료! 단어와 먹이를 확인하세요',
         statLabel: '🐍길이'
@@ -674,7 +704,7 @@
       SHOOTER: {
         title: 'SPACE VOCA',
         colorClass: 'text-sky-300',
-        desc: 'UFO 중 <strong class="text-amber-300">정답 뜻 기체</strong>를 격추하세요! 스테이지가 오를수록 탄막이 거세집니다.<br><span class="text-rose-300 font-bold">5번째 라운드: 거대 보스 모선 출격!</span> 탄막을 피하며 단어 뜻을 여러 번 맞혀 격파!',
+        desc: '매 웨이브마다 <strong class="text-cyan-300">우주 섹터 & UFO 편대</strong>가 바뀝니다! 정답 기체를 격추하고 탄막을 피하세요.<br><span class="text-rose-300 font-bold">5번째 라운드: 거대 보스 모선 출격!</span> 단어 뜻을 여러 번 맞혀 격파!',
         controls: 'PC: ←/→ 이동 · Space 발사  |  세로: 드래그·탭  |  가로: 조이스틱 + 🔥발사',
         ready: '🚀 출격 대기! 정답 UFO를 조준하세요',
         statLabel: '🔫화력'
@@ -682,7 +712,7 @@
       MARIO: {
         title: 'SUPER VOCA',
         colorClass: 'text-amber-300',
-        desc: '<strong class="text-emerald-300">🪜 사다리</strong>와 <strong class="text-sky-300">2단 점프</strong>로 층을 오르내리며 버섯 대군을 피해 움직이는 <strong class="text-amber-300">정답 블록</strong>을 박치기하고, 우측 상단 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크하세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span>',
+        desc: '방마다 바뀌는 <strong class="text-emerald-300">🪜 다층 사다리 지형</strong>에서 <strong class="text-sky-300">2단 점프</strong>로 움직이는 <strong class="text-amber-300">정답 블록</strong>을 박치기하고 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크하세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span>',
         controls: 'PC: ←/→ 이동 · ↑/↓ 사다리 · Space 2단 점프 · ↓+Space 하향점프',
         ready: '🍄 방 진입 완료! 사다리와 층별 정답 블록을 확인하세요',
         statLabel: '🍄처치'
@@ -960,7 +990,7 @@
         renderRows += (rows - renderRows) * 0.09;
       }
       const pad = 16;
-      const topHudPad = 34;
+      const topHudPad = 36;
       cellSize = Math.min((viewW - pad) / renderCols, (viewH - pad - topHudPad) / renderRows);
       offsetX = (viewW - cols * cellSize) / 2;
       offsetY = topHudPad + (viewH - topHudPad - rows * cellSize) / 2;
@@ -1095,6 +1125,9 @@
       growPending = 0;
       stepIntervalMs = 190;
       obstacles = [];
+      snakeMapIdx = 0;
+      snakeMapWalls = new Set();
+      snakeVoidCells = new Set();
 
       // SHOOTER 초기화
       shooter.px = viewW / 2;
@@ -1111,6 +1144,10 @@
       shooter.bullets = [];
       shooter.enemyBullets = [];
       shooter.enemies = [];
+      shooter.sectorIdx = 0;
+      shooter.formationIdx = 0;
+      shooter.canyonInset = 0;
+      shooter.shields = [];
       shooter.stars = Array.from({ length: 42 }, () => ({
         x: Math.random() * viewW,
         y: Math.random() * viewH,
@@ -1135,6 +1172,7 @@
       mario.invuln = 0;
       mario.stomps = 0;
       mario.roomNum = 1;
+      mario.mapIdx = 0;
       mario.autoTargetX = null;
       mario.autoJumpReady = false;
       mario.doorOpen = false;
@@ -1231,9 +1269,14 @@
         : 'px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[9px] font-bold rounded-sm shrink-0';
       document.getElementById('q-word').textContent = currentQuestionWord;
 
-      if (currentMode === 'SNAKE') spawnSnakeOrbs();
-      else if (currentMode === 'SHOOTER') spawnShooterWave(keepBoss);
-      else if (currentMode === 'MARIO') spawnMarioStage(keepBoss);
+      if (currentMode === 'SNAKE') {
+        buildSnakeMapShape();
+        spawnSnakeOrbs();
+      } else if (currentMode === 'SHOOTER') {
+        spawnShooterWave(keepBoss);
+      } else if (currentMode === 'MARIO') {
+        spawnMarioStage(keepBoss);
+      }
     }
 
     function handleCorrectAnswer(px, py, color) {
@@ -1258,11 +1301,13 @@
           growPending += 2;
           snakeFlashFrames = 6;
           expandArena();
+          snakeMapIdx = (snakeMapIdx + 1) % SNAKE_MAPS.length;
           spawnObstacles(1);
           spawnNextRound(true);
         } else if (currentMode === 'SHOOTER') {
           shooter.bossHitFlash = 10;
           shooter.warpBoost = 16;
+          shooter.formationIdx = (shooter.formationIdx + 1) % 4;
           for (let a = -1; a <= 1; a++) {
             shooter.enemyBullets.push({ x: shooter.bossX, y: shooter.bossY + 20, vx: a * 1.4, vy: 2.6 + stage * 0.25 });
           }
@@ -1312,12 +1357,18 @@
         snakeFlashFrames = 6;
         stepIntervalMs = Math.max(92, 190 - stage * 8 - streak * 2.4);
         expandArena();
+        // 매 라운드 새로운 아레나 모양으로 변형!
+        snakeMapIdx = (snakeMapIdx + 1 + Math.floor(Math.random() * 2)) % SNAKE_MAPS.length;
+        activeTheme = THEMES[(stage + snakeMapIdx) % THEMES.length];
         spawnObstacles(stage >= 2 ? 2 : 1);
         spawnNextRound(false);
         speakCurrentWord();
       } else if (currentMode === 'SHOOTER') {
         shooter.powerLevel = Math.min(3, 1 + Math.floor(streak / 3));
         shooter.warpBoost = 22;
+        // 매 웨이브 우주 섹터 & UFO 편대 변형!
+        shooter.sectorIdx = (shooter.sectorIdx + 1) % SHOOTER_SECTORS.length;
+        shooter.formationIdx = (shooter.formationIdx + 1) % 4;
         spawnNextRound(false);
         speakCurrentWord();
       } else if (currentMode === 'MARIO') {
@@ -1376,9 +1427,114 @@
       updateHUD();
     }
 
-    // === 🐍 SNAKE 로직 ===
+    // === 🐍 SNAKE 동적 맵 변형 & 로직 ===
+    function buildSnakeMapShape() {
+      snakeMapWalls = new Set();
+      snakeVoidCells = new Set();
+      const mapDef = SNAKE_MAPS[snakeMapIdx % SNAKE_MAPS.length];
+      if (!mapDef || mapDef.id === 'classic') return;
+
+      // 지렁이 몸통 + 머리 주변 안전지대 + 진행 방향 앞 4칸 보호
+      const safe = new Set();
+      for (const s of snake) {
+        safe.add(`${s.x},${s.y}`);
+      }
+      if (snake.length > 0) {
+        const h = snake[0];
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            safe.add(`${h.x + dx},${h.y + dy}`);
+          }
+        }
+        for (let step = 1; step <= 4; step++) {
+          safe.add(`${h.x + dir.x * step},${h.y + dir.y * step}`);
+        }
+      }
+
+      const tryAddVoid = (x, y) => {
+        if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+        const k = `${x},${y}`;
+        if (safe.has(k)) return;
+        snakeVoidCells.add(k);
+        snakeMapWalls.add(k);
+      };
+
+      const tryAddWall = (x, y) => {
+        if (x < 1 || x >= cols - 1 || y < 1 || y >= rows - 1) return;
+        const k = `${x},${y}`;
+        if (safe.has(k)) return;
+        snakeMapWalls.add(k);
+      };
+
+      const cx = Math.floor(cols / 2);
+      const cy = Math.floor(rows / 2);
+
+      if (mapDef.id === 'octagon') {
+        // 사방 모서리를 대각선으로 깎아 팔각형 아레나 생성
+        const cut = Math.min(3, Math.max(2, Math.floor(Math.min(cols, rows) * 0.22)));
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            if (x + y < cut || (cols - 1 - x) + y < cut || x + (rows - 1 - y) < cut || (cols - 1 - x) + (rows - 1 - y) < cut) {
+              tryAddVoid(x, y);
+            }
+          }
+        }
+      } else if (mapDef.id === 'cross') {
+        // 네 귀퉁이를 사각형으로 깎아 십자 요새 생성
+        const cw = Math.max(2, Math.floor(cols * 0.22));
+        const ch = Math.max(2, Math.floor(rows * 0.22));
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const inCornerX = x < cw || x >= cols - cw;
+            const inCornerY = y < ch || y >= rows - ch;
+            if (inCornerX && inCornerY) tryAddVoid(x, y);
+          }
+        }
+      } else if (mapDef.id === 'hourglass') {
+        // 좌우 허리를 잘록하게 깎아 모래시계 아레나 생성
+        const waist = Math.max(1, Math.floor(cols * 0.16));
+        const band = Math.max(1, Math.floor(rows * 0.18));
+        for (let y = cy - band; y <= cy + band; y++) {
+          const depth = waist - Math.floor(Math.abs(y - cy) * 0.5);
+          for (let d = 0; d < depth; d++) {
+            tryAddVoid(d, y);
+            tryAddVoid(cols - 1 - d, y);
+          }
+        }
+      } else if (mapDef.id === 'pillars') {
+        // 대칭형 네 기둥 신전
+        const px1 = Math.max(2, Math.floor(cols * 0.27));
+        const px2 = Math.min(cols - 3, cols - 1 - px1);
+        const py1 = Math.max(2, Math.floor(rows * 0.27));
+        const py2 = Math.min(rows - 3, rows - 1 - py1);
+        [[px1, py1], [px2, py1], [px1, py2], [px2, py2]].forEach(([px, py]) => {
+          tryAddWall(px, py);
+          if (cols >= 14) tryAddWall(px + (px < cx ? 1 : -1), py);
+        });
+      } else if (mapDef.id === 'gate') {
+        // 중앙 성문 (양쪽에 넓은 통로 확보)
+        for (let x = 2; x < cols - 2; x++) {
+          if (Math.abs(x - cx) <= 1) continue;
+          if (x === 2 || x === cols - 3) continue;
+          tryAddWall(x, cy);
+        }
+      } else if (mapDef.id === 'bunker') {
+        // 위/아래 엇갈린 전술 벙커 벽
+        const yTop = Math.max(2, Math.floor(rows * 0.3));
+        const yBot = Math.min(rows - 3, Math.floor(rows * 0.7));
+        const len = Math.max(2, Math.floor(cols * 0.28));
+        for (let i = 0; i < len; i++) {
+          tryAddWall(2 + i, yTop);
+          tryAddWall(cols - 3 - i, yBot);
+        }
+      }
+
+      // 새로 생긴 맵 벽과 겹치는 기존 랜덤 장애물은 정리
+      obstacles = obstacles.filter(ob => !snakeMapWalls.has(`${ob.x},${ob.y}`));
+    }
+
     function expandArena() {
-      const MAX_COLS = 36, MAX_ROWS = 28;
+      const MAX_COLS = 34, MAX_ROWS = 26;
       let expanded = false;
       if (cols + 2 <= MAX_COLS) {
         cols += 2;
@@ -1400,9 +1556,9 @@
     }
 
     function spawnObstacles(count) {
-      const maxObs = Math.floor(cols * rows * 0.13);
+      const maxObs = Math.floor(cols * rows * 0.11);
       const head = snake[0];
-      const occ = new Set();
+      const occ = new Set(snakeMapWalls);
       for (const s of snake) occ.add(`${s.x},${s.y}`);
       for (const ob of obstacles) occ.add(`${ob.x},${ob.y}`);
 
@@ -1428,12 +1584,27 @@
 
     function spawnSnakeOrbs() {
       const head = snake[0];
-      const forbidden = new Set();
+      const forbidden = new Set(snakeMapWalls);
+      const blocked = new Set(snakeMapWalls);
       for (const s of snake) forbidden.add(`${s.x},${s.y}`);
-      for (const ob of obstacles) forbidden.add(`${ob.x},${ob.y}`);
+      for (const ob of obstacles) {
+        const k = `${ob.x},${ob.y}`;
+        forbidden.add(k);
+        blocked.add(k);
+      }
       for (let step = 1; step <= 2; step++) {
         forbidden.add(`${head.x + dir.x * step},${head.y + dir.y * step}`);
       }
+
+      const hasTwoExits = (x, y) => {
+        let open = 0;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && !blocked.has(`${nx},${ny}`)) open++;
+        }
+        return open >= 2;
+      };
 
       const halfX = Math.floor(cols / 2);
       const halfY = Math.floor(rows / 2);
@@ -1448,11 +1619,12 @@
       for (let i = 0; i < 4; i++) {
         const q = quads[i];
         let placed = false;
-        for (let tries = 0; tries < 80; tries++) {
+        for (let tries = 0; tries < 90; tries++) {
           const ox = q.x0 + Math.floor(Math.random() * Math.max(1, q.x1 - q.x0 + 1));
           const oy = q.y0 + Math.floor(Math.random() * Math.max(1, q.y1 - q.y0 + 1));
           const key = `${ox},${oy}`;
           if (forbidden.has(key)) continue;
+          if (!hasTwoExits(ox, oy) && tries < 70) continue;
           forbidden.add(key);
           orbs.push({ x: ox, y: oy, optIdx: i, pulse: Math.random() * Math.PI * 2 });
           placed = true;
@@ -1491,7 +1663,7 @@
       const head = snake[0];
       const next = { x: head.x + dir.x, y: head.y + dir.y };
 
-      if (next.x < 0 || next.x >= cols || next.y < 0 || next.y >= rows) {
+      if (next.x < 0 || next.x >= cols || next.y < 0 || next.y >= rows || snakeMapWalls.has(`${next.x},${next.y}`)) {
         triggerGameOver('🧱 벽 충돌! 리셋', null);
         return;
       }
@@ -1525,20 +1697,49 @@
       }
     }
 
-    // === 🚀 SHOOTER 로직 ===
+    // === 🚀 SHOOTER 동적 섹터 & 편대 로직 ===
     function spawnShooterWave(keepBoss = false) {
       shooter.enemies = [];
       if (!keepBoss) shooter.enemyBullets = [];
-      const margin = Math.max(46, viewW * 0.12);
+
+      const sec = SHOOTER_SECTORS[shooter.sectorIdx % SHOOTER_SECTORS.length];
+      shooter.canyonInset = sec.id === 'canyon' ? Math.min(34, Math.max(18, viewW * 0.08)) : 0;
+
+      // 운석 방패존: 적 탄막만 막아주는 푸른 수정 운석 2~3개 배치
+      shooter.shields = [];
+      if (sec.id === 'asteroid') {
+        const cnt = viewW >= 420 ? 3 : 2;
+        for (let i = 0; i < cnt; i++) {
+          shooter.shields.push({
+            x: (viewW / (cnt + 1)) * (i + 1),
+            y: viewH - 96 - (i % 2) * 18,
+            r: 17,
+            pulse: i * 1.4
+          });
+        }
+      }
+
+      const margin = Math.max(46, shooter.canyonInset + 38, viewW * 0.13);
       const spacing = (viewW - margin * 2) / 3;
       const baseSpd = Math.min(0.92, 0.28 + (stage - 1) * 0.1 + streak * 0.014);
+      const baseY = bossActive ? 112 : 66;
+
+      // 4종 UFO 편대 모양 (0: 지그재그, 1: V자, 2: 아치, 3: 계단)
+      const form = shooter.formationIdx % 4;
+      const yOffsets = form === 0
+        ? [0, 22, 0, 22]
+        : form === 1
+        ? [0, 26, 26, 0]
+        : form === 2
+        ? [24, 0, 0, 24]
+        : [0, 14, 28, 42];
 
       for (let i = 0; i < 4; i++) {
         shooter.enemies.push({
           optIdx: i,
           baseX: margin + spacing * i,
           x: margin + spacing * i,
-          y: (bossActive ? 112 : 66) + (i % 2) * 26,
+          y: baseY + yOffsets[i],
           spd: baseSpd,
           phase: i * 1.4,
           swayAmp: Math.min(12, 5 + stage * 1.4),
@@ -1566,8 +1767,10 @@
       if (keys.right) move += 1;
       if (joyState.active && Math.abs(joyState.dx) > 0.15) move = joyState.dx;
 
+      const minX = 24 + shooter.canyonInset;
+      const maxX = viewW - 24 - shooter.canyonInset;
       shooter.vx = move * 5.6;
-      shooter.px = Math.max(24, Math.min(viewW - 24, shooter.px + shooter.vx));
+      shooter.px = Math.max(minX, Math.min(maxX, shooter.px + shooter.vx));
       shooter.bank += (move * 0.28 - shooter.bank) * 0.2;
       if (shooter.recoil > 0) shooter.recoil *= 0.72;
       if (shooter.muzzleFlash > 0) shooter.muzzleFlash--;
@@ -1589,7 +1792,7 @@
 
       if (keys.fire || joyState.actionPressed) fireShooterLaser();
 
-      const warpMult = 1 + shooter.warpBoost * 0.28;
+      const warpMult = 1 + shooter.warpBoost * 0.28 + (SHOOTER_SECTORS[shooter.sectorIdx].id === 'warp' ? 0.9 : 0);
       for (const st of shooter.stars) {
         st.y += st.spd * warpMult;
         if (st.y > viewH) { st.y = -4; st.x = Math.random() * viewW; }
@@ -1597,8 +1800,8 @@
 
       if (bossActive) {
         shooter.bossX += shooter.bossDir * (1.2 + stage * 0.25);
-        if (shooter.bossX < 64) { shooter.bossX = 64; shooter.bossDir = 1; }
-        if (shooter.bossX > viewW - 64) { shooter.bossX = viewW - 64; shooter.bossDir = -1; }
+        if (shooter.bossX < 64 + shooter.canyonInset) { shooter.bossX = 64 + shooter.canyonInset; shooter.bossDir = 1; }
+        if (shooter.bossX > viewW - 64 - shooter.canyonInset) { shooter.bossX = viewW - 64 - shooter.canyonInset; shooter.bossDir = -1; }
         shooter.bossFireCd--;
         if (shooter.bossFireCd <= 0) {
           shooter.bossFireCd = Math.max(42, 84 - stage * 8);
@@ -1640,7 +1843,7 @@
 
       for (const e of shooter.enemies) {
         e.phase += 0.035;
-        e.x = Math.max(30, Math.min(viewW - 30, e.baseX + Math.sin(e.phase) * e.swayAmp));
+        e.x = Math.max(30 + shooter.canyonInset, Math.min(viewW - 30 - shooter.canyonInset, e.baseX + Math.sin(e.phase) * e.swayAmp));
         e.y += e.spd;
         e.fireCd--;
         if (e.fireCd <= 0) {
@@ -1661,6 +1864,18 @@
           shooter.enemyBullets.splice(i, 1);
           continue;
         }
+        // 운석 방패가 적 탄막 흡수!
+        let blockedByRock = false;
+        for (const rock of shooter.shields) {
+          if (Math.hypot(eb.x - rock.x, eb.y - rock.y) < rock.r + 3) {
+            spawnParticles(eb.x, eb.y, '#38bdf8', 7);
+            shooter.enemyBullets.splice(i, 1);
+            blockedByRock = true;
+            break;
+          }
+        }
+        if (blockedByRock) continue;
+
         if (shooter.invuln <= 0 && Math.hypot(eb.x - shooter.px, eb.y - shooter.py) < 15) {
           shooter.enemyBullets.splice(i, 1);
           if (shooter.shield > 0) {
@@ -1679,7 +1894,7 @@
       }
     }
 
-    // === 🍄 MARIO 로직 (메이플스토리식 다층 발판 + 사다리 + 버섯 대군 + 움직이는 블록 + 농구골대) ===
+    // === 🍄 MARIO 동적 다층 맵 5종 + 사다리 + 버섯 대군 + 움직이는 블록 + 농구골대 ===
     function spawnMarioStage(keepBoss = false) {
       mario.groundY = viewH - 34;
       mario.blocks = [];
@@ -1703,54 +1918,125 @@
         mario.mushRespawnTimer = 0;
       }
 
-      // 1) 메이플식 다층 발판 & 사다리 설계 (세로/가로 화면 자동 적응)
-      const usableH = mario.groundY - 54;
-      const has3rdFloor = usableH >= 195;
-      const floor2Y = Math.round(mario.groundY - Math.min(82, Math.max(62, usableH * 0.36)));
+      const usableH = mario.groundY - 56;
+      const has3rdFloor = usableH >= 190;
+      const floor2Y = Math.round(mario.groundY - Math.min(82, Math.max(60, usableH * 0.36)));
       const floor3Y = has3rdFloor
-        ? Math.round(floor2Y - Math.min(78, Math.max(60, usableH * 0.32)))
+        ? Math.round(floor2Y - Math.min(76, Math.max(58, usableH * 0.32)))
         : floor2Y;
 
-      const platW2 = Math.min(138, Math.max(82, viewW * 0.32));
-      const leftPlatX = Math.max(platW2 / 2 + 12, viewW * 0.25);
-      const rightPlatX = Math.min(viewW - platW2 / 2 - 48, viewW * 0.68);
+      const playLeft = 18;
+      const playRight = viewW - 58;
+      const playW = Math.max(170, playRight - playLeft);
+      const playMid = playLeft + playW / 2;
 
-      const p2L = { x: leftPlatX, y: floor2Y, w: platW2, h: 10, floor: 2 };
-      const p2R = { x: rightPlatX, y: floor2Y, w: platW2, h: 10, floor: 2 };
-      mario.platforms.push(p2L, p2R);
+      const mMap = MARIO_MAPS[mario.mapIdx % MARIO_MAPS.length];
+      let blockAnchors = [];
 
-      // 1층 ➔ 2층 나무 사다리 2개
-      mario.ladders.push({ x: Math.round(p2L.x - p2L.w * 0.24), topY: p2L.y, bottomY: mario.groundY });
-      mario.ladders.push({ x: Math.round(p2R.x + p2R.w * 0.18), topY: p2R.y, bottomY: mario.groundY });
-
-      let p3 = null;
-      if (has3rdFloor) {
-        const platW3 = Math.min(168, Math.max(96, viewW * 0.38));
-        p3 = { x: Math.round(viewW * 0.46), y: floor3Y, w: platW3, h: 10, floor: 3 };
-        mario.platforms.push(p3);
-        // 2층 ➔ 3층 나무 사다리 (좌측 발판 끝과 연결)
-        const lad3X = Math.round(Math.max(p3.x - p3.w * 0.32, Math.min(p2L.x + p2L.w * 0.32, p3.x - 14)));
-        mario.ladders.push({ x: lad3X, topY: p3.y, bottomY: p2L.y + 4 });
+      if (mMap.id === 'pyramid') {
+        // 피라미드 탑: 넓은 2층 + 높은 중앙 3층
+        const p2 = { x: playMid, y: floor2Y, w: Math.round(playW * 0.78), h: 10, floor: 2 };
+        mario.platforms.push(p2);
+        mario.ladders.push({ x: Math.round(p2.x - p2.w * 0.34), topY: p2.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(p2.x + p2.w * 0.34), topY: p2.y, bottomY: mario.groundY });
+        if (has3rdFloor) {
+          const p3 = { x: playMid, y: floor3Y, w: Math.round(playW * 0.44), h: 10, floor: 3 };
+          mario.platforms.push(p3);
+          mario.ladders.push({ x: Math.round(playMid), topY: p3.y, bottomY: p2.y + 4 });
+          blockAnchors = [
+            { x: p2.x - p2.w * 0.32, y: p2.y - 52 },
+            { x: p2.x + p2.w * 0.32, y: p2.y - 52 },
+            { x: p3.x - p3.w * 0.26, y: Math.max(54, p3.y - 50) },
+            { x: p3.x + p3.w * 0.26, y: Math.max(54, p3.y - 50) }
+          ];
+        } else {
+          blockAnchors = [
+            { x: playLeft + playW * 0.14, y: Math.max(54, floor2Y - 54) },
+            { x: playLeft + playW * 0.38, y: Math.max(54, floor2Y - 54) },
+            { x: playLeft + playW * 0.62, y: Math.max(54, floor2Y - 54) },
+            { x: playLeft + playW * 0.86, y: Math.max(54, floor2Y - 54) }
+          ];
+        }
+      } else if (mMap.id === 'stairs') {
+        // 계단 언덕: 왼쪽에서 오른쪽으로 3단 상승
+        const stepH = Math.min(48, Math.max(32, Math.floor(usableH * 0.22)));
+        const s1 = { x: playLeft + playW * 0.18, y: mario.groundY - stepH, w: Math.round(playW * 0.32), h: 10, floor: 2 };
+        const s2 = { x: playLeft + playW * 0.50, y: mario.groundY - stepH * 2, w: Math.round(playW * 0.32), h: 10, floor: 2 };
+        const s3 = { x: playLeft + playW * 0.82, y: Math.max(96, mario.groundY - stepH * 3), w: Math.round(playW * 0.32), h: 10, floor: 3 };
+        mario.platforms.push(s1, s2, s3);
+        mario.ladders.push({ x: Math.round(s1.x), topY: s1.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(s2.x - s2.w * 0.24), topY: s2.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(s3.x - s3.w * 0.22), topY: s3.y, bottomY: s2.y + 4 });
+        blockAnchors = [
+          { x: s1.x, y: Math.max(54, s1.y - 52) },
+          { x: s2.x - 14, y: Math.max(54, s2.y - 52) },
+          { x: s2.x + 26, y: Math.max(54, s2.y - 56) },
+          { x: s3.x, y: Math.max(54, s3.y - 48) }
+        ];
+      } else if (mMap.id === 'bridge') {
+        // 공중 브리지: 높은 좌/우 망루 + 중앙 낮은 다리
+        const towerY = has3rdFloor ? floor3Y + 8 : Math.max(96, floor2Y - 12);
+        const pL = { x: playLeft + playW * 0.17, y: towerY, w: Math.round(playW * 0.30), h: 10, floor: 3 };
+        const pR = { x: playLeft + playW * 0.83, y: towerY, w: Math.round(playW * 0.30), h: 10, floor: 3 };
+        const pMid = { x: playMid, y: floor2Y + (has3rdFloor ? 6 : 10), w: Math.round(playW * 0.44), h: 10, floor: 2 };
+        mario.platforms.push(pL, pR, pMid);
+        mario.ladders.push({ x: Math.round(pL.x - pL.w * 0.14), topY: pL.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(pR.x + pR.w * 0.14), topY: pR.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(pMid.x), topY: pMid.y, bottomY: mario.groundY });
+        blockAnchors = [
+          { x: pL.x, y: Math.max(54, pL.y - 48) },
+          { x: pR.x, y: Math.max(54, pR.y - 48) },
+          { x: pMid.x - pMid.w * 0.25, y: Math.max(54, pMid.y - 52) },
+          { x: pMid.x + pMid.w * 0.25, y: Math.max(54, pMid.y - 52) }
+        ];
+      } else if (mMap.id === 'zigzag') {
+        // 지그재그 협곡: 좌측 2층 + 우측 3층 엇갈림
+        const zHighY = has3rdFloor ? floor3Y + 6 : Math.max(96, floor2Y - 14);
+        const p1 = { x: playLeft + playW * 0.30, y: floor2Y + 4, w: Math.round(playW * 0.56), h: 10, floor: 2 };
+        const p2 = { x: playLeft + playW * 0.70, y: zHighY, w: Math.round(playW * 0.56), h: 10, floor: 3 };
+        mario.platforms.push(p1, p2);
+        mario.ladders.push({ x: Math.round(p1.x - p1.w * 0.34), topY: p1.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(playMid), topY: p2.y, bottomY: p1.y + 4 });
+        blockAnchors = [
+          { x: p1.x - p1.w * 0.26, y: Math.max(54, p1.y - 52) },
+          { x: p1.x + p1.w * 0.16, y: Math.max(54, p1.y - 52) },
+          { x: p2.x - p2.w * 0.14, y: Math.max(54, p2.y - 48) },
+          { x: p2.x + p2.w * 0.26, y: Math.max(54, p2.y - 48) }
+        ];
+      } else {
+        // twin (쌍둥이 발판)
+        const platW2 = Math.min(138, Math.max(82, playW * 0.38));
+        const p2L = { x: playLeft + platW2 / 2 + 4, y: floor2Y, w: platW2, h: 10, floor: 2 };
+        const p2R = { x: playRight - platW2 / 2 - 4, y: floor2Y, w: platW2, h: 10, floor: 2 };
+        mario.platforms.push(p2L, p2R);
+        mario.ladders.push({ x: Math.round(p2L.x - p2L.w * 0.24), topY: p2L.y, bottomY: mario.groundY });
+        mario.ladders.push({ x: Math.round(p2R.x + p2R.w * 0.18), topY: p2R.y, bottomY: mario.groundY });
+        if (has3rdFloor) {
+          const platW3 = Math.min(168, Math.max(96, playW * 0.44));
+          const p3 = { x: playMid, y: floor3Y, w: platW3, h: 10, floor: 3 };
+          mario.platforms.push(p3);
+          const lad3X = Math.round(Math.max(p3.x - p3.w * 0.32, Math.min(p2L.x + p2L.w * 0.32, p3.x - 14)));
+          mario.ladders.push({ x: lad3X, topY: p3.y, bottomY: p2L.y + 4 });
+          blockAnchors = [
+            { x: p2L.x - 4, y: p2L.y - 52 },
+            { x: p2R.x - 4, y: p2R.y - 52 },
+            { x: p3.x - p3.w * 0.26, y: Math.max(54, p3.y - 50) },
+            { x: p3.x + p3.w * 0.26, y: Math.max(54, p3.y - 50) }
+          ];
+        } else {
+          blockAnchors = [
+            { x: playLeft + playW * 0.14, y: Math.max(54, floor2Y - 54) },
+            { x: playLeft + playW * 0.38, y: Math.max(54, floor2Y - 50) },
+            { x: playLeft + playW * 0.62, y: Math.max(54, floor2Y - 54) },
+            { x: playLeft + playW * 0.86, y: Math.max(54, floor2Y - 50) }
+          ];
+        }
       }
 
-      // 2) 층별로 분산 배치되는 움직이는 정답/오답 블록 4개
+      // 움직이는 정답/오답 블록 4개 배치
       const blockW = Math.min(40, Math.max(30, viewW * 0.08));
       const blockH = 26;
       const spdScale = 1 + Math.min(0.65, (stage - 1) * 0.16);
-      const blockAnchors = has3rdFloor
-        ? [
-            { x: p2L.x - 6, y: p2L.y - 54 },
-            { x: p2R.x - 4, y: p2R.y - 54 },
-            { x: p3.x - p3.w * 0.26, y: Math.max(54, p3.y - 52) },
-            { x: p3.x + p3.w * 0.26, y: Math.max(54, p3.y - 52) }
-          ]
-        : [
-            { x: Math.max(46, viewW * 0.16), y: Math.max(54, floor2Y - 56) },
-            { x: Math.max(100, viewW * 0.36), y: Math.max(54, floor2Y - 52) },
-            { x: Math.min(viewW - 108, viewW * 0.56), y: Math.max(54, floor2Y - 56) },
-            { x: Math.min(viewW - 64, viewW * 0.76), y: Math.max(54, floor2Y - 52) }
-          ];
-
       for (let i = 0; i < 4; i++) {
         const a = blockAnchors[i];
         mario.blocks.push({
@@ -1772,7 +2058,7 @@
         });
       }
 
-      // 3) 스테이지별 버섯 대군 생성 (바닥 + 2층·3층 발판 순찰!)
+      // 스테이지별 버섯 대군 생성 (바닥 + 2·3층 발판 순찰)
       if (!keepBoss) {
         const totalMush = Math.min(7, 2 + stage + (bossActive ? 1 : 0));
         const baseSpeed = Math.min(2.9, 1.45 + (stage - 1) * 0.32);
@@ -1827,6 +2113,8 @@
         if (!mario.transitionSwapped && mario.transitionTimer <= Math.floor(mario.transitionMax / 2)) {
           mario.transitionSwapped = true;
           mario.roomNum++;
+          // 방이 바뀔 때마다 새로운 지형 맵으로 전환!
+          mario.mapIdx = (mario.mapIdx + 1) % MARIO_MAPS.length;
           mario.px = Math.max(36, viewW * 0.12);
           mario.py = mario.groundY;
           mario.vx = 0;
@@ -1851,7 +2139,6 @@
         if (c.x > viewW + c.w) c.x = -c.w;
       }
 
-      // 0) 정답/오답 블록 좌우·위아래 이동
       for (const b of mario.blocks) {
         if (!b.used && !mario.doorOpen) {
           const nx = b.baseX + Math.sin(now * b.spdX + b.phaseX) * b.ampX;
@@ -1861,7 +2148,6 @@
         }
       }
 
-      // 1) 입력 수집 (키보드 + 조이스틱 + 모바일 탭)
       let move = 0;
       if (keys.left) { move -= 1; mario.autoTargetX = null; }
       if (keys.right) { move += 1; mario.autoTargetX = null; }
@@ -1873,7 +2159,6 @@
       const wantUp = keys.up || (joyState.active && joyState.dy < -0.45);
       const wantDown = keys.down || (joyState.active && joyState.dy > 0.45);
 
-      // 1-2) 메이플식 사다리 타기 감지 & 이동
       let nearLadder = null;
       for (const lad of mario.ladders) {
         if (Math.abs(mario.px - lad.x) < 16 && mario.py >= lad.topY - 8 && mario.py <= lad.bottomY + 8) {
@@ -1903,7 +2188,6 @@
         if (wantUp) mario.py -= 3.2;
         else if (wantDown) mario.py += 3.2;
 
-        // 사다리에서 점프하면 뛰어내림!
         if (mario.jumpBuffer > 0) {
           mario.onLadder = false;
           mario.activeLadder = null;
@@ -1922,12 +2206,10 @@
           mario.activeLadder = null;
           mario.onGround = true;
         } else if (Math.abs(move) > 0.65 && !wantUp && !wantDown) {
-          // 좌우로 세게 밀면 사다리에서 이탈
           mario.onLadder = false;
           mario.activeLadder = null;
         }
       } else {
-        // 일반 이동 + 점프 물리
         if (mario.autoTargetX !== null) {
           const diff = mario.autoTargetX - mario.px;
           if (Math.abs(diff) > 6) {
@@ -1957,7 +2239,6 @@
         }
         if (mario.jumpBuffer > 0) mario.jumpBuffer--;
 
-        // 하향 점프 (위층 발판에서 ↓ + Space)
         if (mario.jumpBuffer > 0 && mario.onGround && wantDown && mario.py < mario.groundY - 4) {
           mario.dropThroughTimer = 14;
           mario.onGround = false;
@@ -2011,7 +2292,6 @@
         }
       }
 
-      // 4) 움직이는 블록 머리 박치기
       for (const b of mario.blocks) {
         if (b.bump > 0) b.bump = Math.max(0, b.bump - 1.5);
         if (!b.used && !mario.onLadder && mario.vy < 0) {
@@ -2033,7 +2313,6 @@
         }
       }
 
-      // 4-2) 우측 상단 농구골대 덩크 진입 ➔ 다음 방 전환!
       if (mario.doorOpen && mario.doorAnim >= 0.45) {
         const rimX = mario.doorX - 12;
         const rimY = mario.doorY;
@@ -2047,7 +2326,6 @@
         }
       }
 
-      // 코인 & 호밍 스타
       for (let i = mario.coins.length - 1; i >= 0; i--) {
         const c = mario.coins[i];
         c.y += c.vy; c.vy += 0.35; c.spin += 0.35; c.life--;
@@ -2064,7 +2342,6 @@
         }
       }
 
-      // 보스 마왕 불덩이 탄막
       if (bossActive && !mario.doorOpen) {
         mario.bossX += mario.bossDir * (1.1 + stage * 0.2);
         if (mario.bossX < 56) { mario.bossX = 56; mario.bossDir = 1; }
@@ -2090,7 +2367,6 @@
         }
       }
 
-      // 5) 각 층을 순찰하는 버섯 대군 이동 & 밟기/충돌 판정
       let aliveMushCount = 0;
       for (let i = mario.mushrooms.length - 1; i >= 0; i--) {
         const m = mario.mushrooms[i];
@@ -2142,7 +2418,6 @@
         }
       }
 
-      // 스테이지가 오를수록 증원 버섯이 더 빠르게 재등장
       const targetMinMush = Math.min(4, 1 + Math.floor(stage / 2));
       if (!mario.doorOpen && aliveMushCount < targetMinMush) {
         mario.mushRespawnTimer++;
@@ -2234,7 +2509,7 @@
       const boxW = Math.min(maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 12);
       const boxH = lines.length * lineH + 6;
       const bx = Math.max(4, Math.min(viewW - boxW - 4, cx - boxW / 2));
-      const by = Math.max(34, Math.min(viewH - boxH - 4, cy - boxH / 2));
+      const by = Math.max(36, Math.min(viewH - boxH - 4, cy - boxH / 2));
 
       drawRoundRect(bx, by, boxW, boxH, 4);
       ctx.fillStyle = 'rgba(7, 10, 18, 0.88)';
@@ -2310,7 +2585,7 @@
       ctx.restore();
     }
 
-    // === 렌더링: 🐍 SNAKE ===
+    // === 렌더링: 🐍 SNAKE (7종 동적 아레나 모양) ===
     function drawSnakeMode(now) {
       updateCameraMetrics(false);
       ctx.fillStyle = activeTheme.bg;
@@ -2318,6 +2593,7 @@
 
       const boardW = cols * cellSize;
       const boardH = rows * cellSize;
+      const mapDef = SNAKE_MAPS[snakeMapIdx % SNAKE_MAPS.length];
 
       ctx.save();
       ctx.strokeStyle = bossActive ? 'rgba(244,63,94,0.16)' : 'rgba(52,211,153,0.1)';
@@ -2330,10 +2606,37 @@
       ctx.stroke();
       ctx.restore();
 
+      // 체커보드 바닥 (깎인 바깥 빈 공간은 그리지 않아 팔각/십자/모래시계 실루엣 형성!)
+      const wallStroke = bossActive ? '#fb7185' : activeTheme.border;
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
-          ctx.fillStyle = (x + y) % 2 === 0 ? activeTheme.gridA : activeTheme.gridB;
-          ctx.fillRect(offsetX + x * cellSize, offsetY + y * cellSize, cellSize + 0.5, cellSize + 0.5);
+          const k = `${x},${y}`;
+          if (snakeVoidCells.has(k)) continue;
+          const cx = offsetX + x * cellSize;
+          const cy = offsetY + y * cellSize;
+
+          if (snakeMapWalls.has(k)) {
+            // 내부 구조물 기둥/성문 벽
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
+            ctx.strokeStyle = activeTheme.accent;
+            ctx.lineWidth = Math.max(1.2, cellSize * 0.07);
+            ctx.strokeRect(cx + 1.5, cy + 1.5, cellSize - 3, cellSize - 3);
+          } else {
+            ctx.fillStyle = (x + y) % 2 === 0 ? activeTheme.gridA : activeTheme.gridB;
+            ctx.fillRect(cx, cy, cellSize + 0.5, cellSize + 0.5);
+
+            // 인접 칸이 외곽이거나 void면 네온 테두리 경계선 그리기
+            ctx.strokeStyle = wallStroke;
+            ctx.lineWidth = 2;
+            const edge = (nx, ny) => nx < 0 || nx >= cols || ny < 0 || ny >= rows || snakeVoidCells.has(`${nx},${ny}`);
+            ctx.beginPath();
+            if (edge(x, y - 1)) { ctx.moveTo(cx, cy); ctx.lineTo(cx + cellSize, cy); }
+            if (edge(x, y + 1)) { ctx.moveTo(cx, cy + cellSize); ctx.lineTo(cx + cellSize, cy + cellSize); }
+            if (edge(x - 1, y)) { ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + cellSize); }
+            if (edge(x + 1, y)) { ctx.moveTo(cx + cellSize, cy); ctx.lineTo(cx + cellSize, cy + cellSize); }
+            ctx.stroke();
+          }
         }
       }
 
@@ -2345,10 +2648,13 @@
         ctx.strokeRect(offsetX - sp, offsetY - sp, boardW + sp * 2, boardH + sp * 2);
       }
 
-      ctx.strokeStyle = bossActive ? '#fb7185' : activeTheme.border;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(offsetX - 1, offsetY - 1, boardW + 2, boardH + 2);
+      // 맵 이름 배지
+      ctx.fillStyle = 'rgba(226,232,240,0.72)';
+      ctx.font = 'bold 10px Galmuri11, monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(`🗺️ ${mapDef.name}`, 8, 8);
 
+      // 위험 장애물 블록
       for (const ob of obstacles) {
         if (ob.spawnAnim > 0.01) ob.spawnAnim *= 0.85;
         const ox = offsetX + ob.x * cellSize;
@@ -2366,6 +2672,7 @@
         ctx.strokeRect(ox + pad, oy + pad, sz, sz);
       }
 
+      // 먹이 + 뜻 말풍선
       for (const o of orbs) {
         o.pulse += 0.1;
         const col = ORB_COLORS[o.optIdx];
@@ -2391,6 +2698,7 @@
         }
       }
 
+      // 지렁이
       const t = gameRunning && !isPaused && !isGameOver ? Math.min(1, (now - lastTickTime) / stepIntervalMs) : 1;
       if (snakeFlashFrames > 0) snakeFlashFrames--;
 
@@ -2441,12 +2749,36 @@
       drawBossHpBar();
     }
 
-    // === 렌더링: 🚀 SHOOTER ===
+    // === 렌더링: 🚀 SHOOTER (4종 동적 우주 섹터) ===
     function drawShooterMode(now) {
-      ctx.fillStyle = '#040610';
+      const sec = SHOOTER_SECTORS[shooter.sectorIdx % SHOOTER_SECTORS.length];
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+      bgGrad.addColorStop(0, sec.bgTop);
+      bgGrad.addColorStop(1, sec.bgBot);
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const streakLen = shooter.warpBoost > 1 ? shooter.warpBoost * 1.1 : 0;
+      // 섹터별 배경 연출
+      if (sec.id === 'nebula') {
+        const rg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.42, 16, viewW * 0.5, viewH * 0.42, viewW * 0.65);
+        rg.addColorStop(0, sec.glow);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, viewW, viewH);
+      } else if (sec.id === 'warp') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52,211,153,0.18)';
+        ctx.lineWidth = 1.4;
+        for (let k = 0; k < 4; k++) {
+          const r = ((now * 0.09 + k * 75) % 280) + 18;
+          ctx.beginPath();
+          ctx.ellipse(viewW / 2, viewH * 0.45, r * 1.15, r * 0.65, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const streakLen = shooter.warpBoost > 1 ? shooter.warpBoost * 1.1 : (sec.id === 'warp' ? 7 : 0);
       for (const st of shooter.stars) {
         ctx.fillStyle = 'rgba(226,232,240,0.75)';
         if (streakLen > 2) {
@@ -2455,6 +2787,47 @@
           ctx.fillRect(st.x, st.y, st.sz, st.sz);
         }
       }
+
+      // 협곡 회랑 에너지 벽
+      if (shooter.canyonInset > 0) {
+        ctx.fillStyle = 'rgba(244,114,182,0.14)';
+        ctx.fillRect(0, 0, shooter.canyonInset, viewH);
+        ctx.fillRect(viewW - shooter.canyonInset, 0, shooter.canyonInset, viewH);
+        ctx.strokeStyle = sec.wall;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(shooter.canyonInset, 0); ctx.lineTo(shooter.canyonInset, viewH);
+        ctx.moveTo(viewW - shooter.canyonInset, 0); ctx.lineTo(viewW - shooter.canyonInset, viewH);
+        ctx.stroke();
+      }
+
+      // 운석 방패존 수정 방패
+      for (const rock of shooter.shields) {
+        rock.pulse += 0.05;
+        ctx.save();
+        ctx.translate(rock.x, rock.y + Math.sin(rock.pulse) * 2.5);
+        ctx.fillStyle = 'rgba(56,189,248,0.22)';
+        ctx.beginPath(); ctx.arc(0, 0, rock.r + 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0369a1';
+        ctx.beginPath();
+        for (let v = 0; v < 6; v++) {
+          const a = (Math.PI / 3) * v;
+          const vx = Math.cos(a) * rock.r;
+          const vy = Math.sin(a) * rock.r * 0.78;
+          if (v === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(226,232,240,0.7)';
+      ctx.font = 'bold 10px Galmuri11, monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(`🌌 ${sec.name}`, 8, 8);
 
       if (bossActive) {
         ctx.save();
@@ -2537,45 +2910,46 @@
       drawBossHpBar();
     }
 
-    // === 렌더링: 🍄 MARIO (메이플식 다층 발판 + 사다리 + 움직이는 블록 + 농구골대) ===
+    // === 렌더링: 🍄 MARIO (5종 동적 다층 지형 + 테마 + 사다리 + 농구골대) ===
     function drawMarioMode(now) {
+      const mMap = MARIO_MAPS[mario.mapIdx % MARIO_MAPS.length];
       const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-      grad.addColorStop(0, '#0f172a');
-      grad.addColorStop(1, '#1e293b');
+      grad.addColorStop(0, mMap.skyTop);
+      grad.addColorStop(1, mMap.skyBot);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      ctx.fillStyle = 'rgba(148,163,184,0.16)';
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
       for (const c of mario.clouds) {
         drawRoundRect(c.x, c.y, c.w, 12, 6);
         ctx.fill();
       }
 
-      ctx.fillStyle = 'rgba(226,232,240,0.65)';
+      ctx.fillStyle = 'rgba(226,232,240,0.75)';
       ctx.font = 'bold 10px Galmuri11, monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText(`WORLD ${stage}-${mario.roomNum}`, 10, 8);
+      ctx.fillText(`W${stage}-${mario.roomNum} · ${mMap.name}`, 8, 8);
 
-      // 1층 잔디 바닥
+      // 1층 바닥
       const gy = mario.groundY;
-      ctx.fillStyle = '#15803d';
+      ctx.fillStyle = mMap.grass;
       ctx.fillRect(0, gy, viewW, 6);
-      ctx.fillStyle = '#78350f';
+      ctx.fillStyle = mMap.dirt;
       ctx.fillRect(0, gy + 6, viewW, viewH - gy - 6);
 
-      // 메이플식 2층·3층 잔디/나무 발판
+      // 다층 발판
       for (const p of mario.platforms) {
         drawRoundRect(p.x - p.w / 2, p.y, p.w, p.h, 3);
-        ctx.fillStyle = '#92400e';
+        ctx.fillStyle = mMap.platBody;
         ctx.fill();
-        ctx.fillStyle = '#22c55e';
+        ctx.fillStyle = mMap.platTop;
         ctx.fillRect(p.x - p.w / 2 + 1, p.y, p.w - 2, 3.5);
-        ctx.strokeStyle = '#fbbf24';
+        ctx.strokeStyle = mMap.trim;
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
 
-      // 메이플식 나무 사다리 렌더링
+      // 나무 사다리
       for (const lad of mario.ladders) {
         ctx.save();
         ctx.strokeStyle = '#d97706';
@@ -2691,7 +3065,6 @@
         ctx.beginPath(); ctx.arc(st.x, st.y, 5, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 코인
       for (const c of mario.coins) {
         ctx.fillStyle = '#facc15';
         ctx.beginPath();
@@ -2699,7 +3072,6 @@
         ctx.fill();
       }
 
-      // 버섯 몬스터 (주황: 일반 순찰 / 빨강: 점프 방해)
       for (const m of mario.mushrooms) {
         const h = m.alive ? 20 : 8;
         const wob = m.alive ? Math.sin(m.step) * 1.5 : 0;
@@ -2875,7 +3247,6 @@
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; setDirection(1, 0); }
       else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         if (!e.repeat && currentMode === 'MARIO') {
-          // 사다리 바로 앞이 아니면 점프, 사다리 앞이면 사다리 타기 우선
           const onOrNearLad = mario.onLadder || mario.ladders.some(l => Math.abs(mario.px - l.x) < 16 && mario.py >= l.topY - 6 && mario.py <= l.bottomY + 6);
           if (!onOrNearLad) mario.jumpBuffer = 8;
         }
@@ -2915,7 +3286,9 @@
         if (lastDir.x !== 0) setDirection(0, tapY < headPy ? -1 : 1);
         else setDirection(tapX < headPx ? -1 : 1, 0);
       } else if (currentMode === 'SHOOTER') {
-        shooter.px = Math.max(24, Math.min(viewW - 24, tapX));
+        const minX = 24 + shooter.canyonInset;
+        const maxX = viewW - 24 - shooter.canyonInset;
+        shooter.px = Math.max(minX, Math.min(maxX, tapX));
         fireShooterLaser();
       } else if (currentMode === 'MARIO') {
         if (!mario.onGround && !mario.onLadder && mario.airJumpsLeft > 0) {
@@ -2953,7 +3326,9 @@
       if (currentMode === 'SHOOTER' && gameRunning && !isPaused && !isGameOver && e.touches.length > 0) {
         const rect = canvas.getBoundingClientRect();
         const tx = (e.touches[0].clientX - rect.left) * (viewW / rect.width);
-        shooter.px = Math.max(24, Math.min(viewW - 24, tx));
+        const minX = 24 + shooter.canyonInset;
+        const maxX = viewW - 24 - shooter.canyonInset;
+        shooter.px = Math.max(minX, Math.min(maxX, tx));
         fireShooterLaser();
       }
     }, { passive: true });
