@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>VOCA ARCADE | 3-in-1 클래식 영단어 아케이드</title>
@@ -19,6 +19,16 @@
 
     * {
       box-sizing: border-box;
+    }
+
+    html, body {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
     }
 
     body {
@@ -163,34 +173,57 @@
       padding: 0.22rem 0.55rem;
     }
     body.is-landscape #q-word {
-      font-size: 0.9rem;
-      line-height: 1.2rem;
+      font-size: 0.95rem;
+      line-height: 1.25rem;
     }
     body.is-landscape #arena-main {
       padding-bottom: 0.3rem;
     }
+
+    /* 모바일 세로/가로 공통: 문제 단어 바 강제 표시 및 고대비 고정 */
+    #word-bar {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+      flex-shrink: 0;
+      background-color: #131c31;
+      border: 2px solid #fbbf24;
+    }
+    #q-word {
+      display: block;
+      color: #fde047 !important;
+      font-size: 1rem;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   </style>
 </head>
-<body class="h-[100dvh] flex flex-col justify-between overflow-hidden bg-[#070a12]">
-
-  <!-- TOP HUD BAR -->
-  <header id="top-header" class="pt-[max(0.375rem,env(safe-area-inset-top))] pb-1 px-2 max-w-2xl mx-auto w-full z-20 space-y-1 shrink-0">
-    <!-- 3-IN-1 GAME MODE SELECTOR + STAGE PROGRESS -->
-    <div id="hud-bar" class="rpg-window scrollbar-none px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
+<body class="flex flex-col justify-between overflow-hidden bg-[#070a12]">
+  <!-- TOP HUD HEADER -->
+  <header id="top-header" class="max-w-2xl mx-auto w-full px-2 pt-2 pb-1 space-y-1.5 shrink-0">
+    <!-- MODE + STAGE + STATS + CONTROLS -->
+    <div id="hud-bar" class="rpg-window px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+      <!-- 3-in-1 GAME MODE TABS -->
       <div class="flex items-center gap-1 shrink-0">
         <button onclick="selectMode('SNAKE')" id="mode-btn-SNAKE" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-emerald-400 text-slate-950 border border-emerald-200 transition-colors">🐍 지렁이</button>
-        <button onclick="selectMode('SHOOTER')" id="mode-btn-SHOOTER" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-slate-900 text-slate-300 border border-slate-700 hover:border-sky-400 transition-colors">🚀 슈팅</button>
-        <button onclick="selectMode('MARIO')" id="mode-btn-MARIO" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-slate-900 text-slate-300 border border-slate-700 hover:border-amber-400 transition-colors">🍄 점프</button>
+        <button onclick="selectMode('SHOOTER')" id="mode-btn-SHOOTER" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition-colors">🚀 슈팅</button>
+        <button onclick="selectMode('MARIO')" id="mode-btn-MARIO" class="px-2 py-1 rounded-sm font-bold text-[10px] sm:text-[11px] bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition-colors">🍄 점프</button>
       </div>
 
-      <div class="flex items-center gap-2 text-[10px] sm:text-[11px] font-bold min-w-0">
-        <span class="text-fuchsia-300 shrink-0">🚩ST.<span id="hud-stage" class="text-white">1</span></span>
-        <div class="hidden sm:flex items-center gap-0.5" id="hud-stage-pips" title="스테이지 진행도 (5문제 클리어)">
-          <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
-          <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
-          <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
-          <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
-          <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+      <!-- STAGE & SCORE STATS -->
+      <div class="flex items-center gap-2 text-[10px] sm:text-[11px] flex-wrap">
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-fuchsia-300">🚩ST.<span id="hud-stage" class="text-white">1</span></span>
+          <div id="hud-stage-pips" class="flex items-center gap-0.5">
+            <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+            <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+            <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+            <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+            <span class="w-2.5 h-2 rounded-xs bg-slate-700 border border-slate-600"></span>
+          </div>
         </div>
         <span class="text-emerald-300 shrink-0"><span id="hud-stat-label">🐍길이</span> <span id="hud-len" class="text-white">3</span></span>
         <span class="text-amber-300 shrink-0">🔥<span id="hud-streak" class="text-white">0</span></span>
@@ -921,9 +954,10 @@
         renderRows += (rows - renderRows) * 0.09;
       }
       const pad = 16;
-      cellSize = Math.min((viewW - pad) / renderCols, (viewH - pad) / renderRows);
+      const topHudPad = 34;
+      cellSize = Math.min((viewW - pad) / renderCols, (viewH - pad - topHudPad) / renderRows);
       offsetX = (viewW - cols * cellSize) / 2;
-      offsetY = (viewH - rows * cellSize) / 2;
+      offsetY = topHudPad + (viewH - topHudPad - rows * cellSize) / 2;
     }
 
     function resizeCanvas() {
@@ -2031,7 +2065,7 @@
       if (!bossActive) return;
       const bw = Math.min(220, viewW * 0.56);
       const bx = (viewW - bw) / 2;
-      const by = 8;
+      const by = 38;
       ctx.save();
       drawRoundRect(bx, by, bw, 14, 4);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
@@ -2050,6 +2084,39 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`👑 BOSS HP ${bossHp}/${bossMaxHp}`, viewW / 2, by + 7.5);
+      ctx.restore();
+    }
+
+    // 캔버스 내부 최상단 문제 영단어 배너 (모바일 어떤 화면에서도 100% 표시)
+    function drawCanvasWordHUD() {
+      if (!currentQuestionWord) return;
+      ctx.save();
+      const fontSize = viewW < 380 ? 12 : 14;
+      ctx.font = `bold ${fontSize}px Galmuri11, monospace`;
+      const prefix = bossActive ? '👑 ' : '';
+      let label = `${prefix}${currentQuestionWord}`;
+      const maxPillW = viewW - 16;
+      while (label.length > 4 && ctx.measureText(label).width > maxPillW - 22) {
+        label = label.slice(0, -1);
+      }
+      if (label !== `${prefix}${currentQuestionWord}`) label += '…';
+
+      const pillW = Math.min(maxPillW, Math.max(110, ctx.measureText(label).width + 24));
+      const pillH = 24;
+      const px = (viewW - pillW) / 2;
+      const py = 6;
+
+      drawRoundRect(px, py, pillW, pillH, 6);
+      ctx.fillStyle = 'rgba(7, 10, 18, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = bossActive ? '#fb7185' : '#fbbf24';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, viewW / 2, py + pillH / 2 + 0.5);
       ctx.restore();
     }
 
@@ -2586,6 +2653,7 @@
       else drawMarioMode(now);
 
       drawCommonEffects();
+      drawCanvasWordHUD();
       requestAnimationFrame(gameLoop);
     }
 
@@ -2901,16 +2969,21 @@
 
     // === HUD & 유틸 ===
     function updateHUD() {
-      document.getElementById('hud-stage').textContent = stage;
-      document.getElementById('hud-streak').textContent = streak;
-      document.getElementById('hud-best').textContent = bestByModeChapter[getBestKey()] || 0;
+      const stageEl = document.getElementById('hud-stage');
+      const streakEl = document.getElementById('hud-streak');
+      const bestEl = document.getElementById('hud-best');
+      const lenEl = document.getElementById('hud-len');
+
+      if (stageEl) stageEl.textContent = stage;
+      if (streakEl) streakEl.textContent = streak;
+      if (bestEl) bestEl.textContent = bestByModeChapter[getBestKey()] || 0;
 
       const statVal = currentMode === 'SNAKE'
         ? snake.length
         : currentMode === 'SHOOTER'
         ? `Lv.${shooter.powerLevel}`
         : mario.stomps;
-      document.getElementById('hud-len').textContent = statVal;
+      if (lenEl) lenEl.textContent = statVal;
 
       const pipsWrap = document.getElementById('hud-stage-pips');
       if (pipsWrap) {
