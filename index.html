@@ -644,10 +644,11 @@
       bossX: 250, bossY: 66, bossDir: 1, bossFireCd: 65, bossHitFlash: 0
     };
 
-    // === MARIO 상태 ===
+    // === MARIO 상태 (움직이는 블록 + 2단 점프 + 농구골대 덩크) ===
     const mario = {
       px: 90, py: 280, vx: 0, vy: 0, facing: 1,
       groundY: 320, onGround: true, coyoteTimer: 0, jumpBuffer: 0,
+      airJumpsLeft: 1,
       invuln: 0, stomps: 0, roomNum: 1,
       autoTargetX: null, autoJumpReady: false,
       blocks: [], platforms: [], mushrooms: [], coins: [], clouds: [],
@@ -678,9 +679,9 @@
       MARIO: {
         title: 'SUPER VOCA',
         colorClass: 'text-amber-300',
-        desc: '뛰어오르는 버섯을 피해 <strong class="text-amber-300">정답 ? 블록</strong>을 박치기하고, 우측 상단 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크해 다음 방으로 넘어가세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span> 단어 뜻을 여러 번 맞혀 격파!',
-        controls: 'PC: ←/→ 이동 · Space 점프  |  세로: 블록·골대 탭  |  가로: 조이스틱 + ⬆점프',
-        ready: '🍄 방 진입 완료! 정답 ? 블록을 확인하세요',
+        desc: '버섯을 피해 움직이는 <strong class="text-amber-300">정답 블록</strong>을 <strong class="text-sky-300">2단 점프</strong>로 박치기하고, 우측 상단 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크해 다음 방으로 넘어가세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span> 단어 뜻을 여러 번 맞혀 격파!',
+        controls: 'PC: ←/→ 이동 · Space 2단 점프  |  세로: 블록·공중 탭  |  가로: 조이스틱 + ⬆점프',
+        ready: '🍄 방 진입 완료! 움직이는 정답 블록을 확인하세요',
         statLabel: '🍄처치'
       }
     };
@@ -746,6 +747,9 @@
         toneNote(860, 0.08, 'sawtooth', 0.06, 0, 260);
       } else if (type === 'jump') {
         toneNote(240, 0.12, 'square', 0.06, 0, 580);
+      } else if (type === 'doubleJump') {
+        toneNote(420, 0.08, 'triangle', 0.07, 0, 760);
+        toneNote(620, 0.11, 'square', 0.05, 0.04, 980);
       } else if (type === 'stomp') {
         toneNote(260, 0.09, 'triangle', 0.09, 0, 110);
         toneNote(520, 0.07, 'square', 0.05, 0.04, 720);
@@ -865,7 +869,6 @@
 
     function pickNextWord() {
       const pool = getChapterPool();
-      // 틀렸던 단어 재출제 대기열 체크
       for (let i = 0; i < retryQueue.length; i++) {
         retryQueue[i].wait--;
       }
@@ -991,7 +994,6 @@
       updateCameraMetrics(true);
     }
 
-    // 화면 높이에 맞춰 농구골대 공중 높이 계산
     function getMarioHoopY() {
       const elev = Math.min(152, Math.max(108, viewH * 0.42));
       return Math.max(62, mario.groundY - elev);
@@ -1123,6 +1125,7 @@
       mario.onGround = true;
       mario.coyoteTimer = 0;
       mario.jumpBuffer = 0;
+      mario.airJumpsLeft = 1;
       mario.invuln = 0;
       mario.stomps = 0;
       mario.roomNum = 1;
@@ -1174,7 +1177,6 @@
 
     // === 라운드 출제 & 정답/보스 처리 ===
     function spawnNextRound(keepBoss = false) {
-      // 5번째 라운드 진입 시 보스전 개시
       if (!keepBoss) {
         if (stageProgress === 4) {
           bossActive = true;
@@ -1240,7 +1242,6 @@
       triggerHitFlash('rgba(255,255,255,0.28)');
       flashVocab(currentWord);
 
-      // 보스전 중 타격 처리
       if (bossActive && bossHp > 1) {
         bossHp--;
         playSfx('bossHit');
@@ -1256,7 +1257,6 @@
         } else if (currentMode === 'SHOOTER') {
           shooter.bossHitFlash = 10;
           shooter.warpBoost = 16;
-          // 분노 반격 탄막 3발
           for (let a = -1; a <= 1; a++) {
             shooter.enemyBullets.push({ x: shooter.bossX, y: shooter.bossY + 20, vx: a * 1.4, vy: 2.6 + stage * 0.25 });
           }
@@ -1271,7 +1271,6 @@
         return;
       }
 
-      // 일반 라운드 클리어 또는 보스 최종 격파
       let clearedStage = false;
       if (bossActive) {
         bossHp = 0;
@@ -1344,7 +1343,6 @@
       triggerShake();
       triggerHitFlash('rgba(244,63,94,0.42)');
 
-      // 틀린 단어를 재출제 큐에 등록
       if (currentWord && !retryQueue.some(r => r.id === currentWord.id)) {
         retryQueue.push({ id: currentWord.id, wait: 2 + Math.floor(Math.random() * 2) });
       }
@@ -1431,7 +1429,6 @@
         forbidden.add(`${head.x + dir.x * step},${head.y + dir.y * step}`);
       }
 
-      // 4분면 분산 배치로 말풍선 겹침 최소화
       const halfX = Math.floor(cols / 2);
       const halfY = Math.floor(rows / 2);
       const quads = shuffleArray([
@@ -1551,7 +1548,6 @@
       shooter.muzzleFlash = 4;
       playSfx('shoot');
 
-      // 좁은 간격 일직선 집중 탄막 (옆 오답 UFO 오발 방지)
       const offsets = shooter.powerLevel === 1 ? [0] : shooter.powerLevel === 2 ? [-5, 5] : [-8, 0, 8];
       for (const ox of offsets) {
         shooter.bullets.push({ x: shooter.px + ox, y: shooter.py - 18, vy: -10.5 });
@@ -1574,7 +1570,6 @@
       if (shooter.warpBoost > 0) shooter.warpBoost *= 0.92;
       if (shooter.bossHitFlash > 0) shooter.bossHitFlash--;
 
-      // 추진 불꽃 파티클
       if (Math.random() < 0.6) {
         particles.push({
           x: shooter.px + (Math.random() - 0.5) * 6,
@@ -1588,14 +1583,12 @@
 
       if (keys.fire || joyState.actionPressed) fireShooterLaser();
 
-      // 별빛 워프 이동
       const warpMult = 1 + shooter.warpBoost * 0.28;
       for (const st of shooter.stars) {
         st.y += st.spd * warpMult;
         if (st.y > viewH) { st.y = -4; st.x = Math.random() * viewW; }
       }
 
-      // 보스 모선 기동 & 탄막
       if (bossActive) {
         shooter.bossX += shooter.bossDir * (1.2 + stage * 0.25);
         if (shooter.bossX < 64) { shooter.bossX = 64; shooter.bossDir = 1; }
@@ -1615,7 +1608,6 @@
         }
       }
 
-      // 레이저 이동 & UFO 피격 판정
       for (let i = shooter.bullets.length - 1; i >= 0; i--) {
         const b = shooter.bullets[i];
         b.y += b.vy;
@@ -1640,7 +1632,6 @@
         if (hit) break;
       }
 
-      // UFO 이동 & 공격
       for (const e of shooter.enemies) {
         e.phase += 0.035;
         e.x = Math.max(30, Math.min(viewW - 30, e.baseX + Math.sin(e.phase) * e.swayAmp));
@@ -1656,7 +1647,6 @@
         }
       }
 
-      // 적 에너지탄 충돌
       for (let i = shooter.enemyBullets.length - 1; i >= 0; i--) {
         const eb = shooter.enemyBullets[i];
         eb.x += eb.vx;
@@ -1683,7 +1673,7 @@
       }
     }
 
-    // === 🍄 MARIO 로직 (농구골대 덩크 + 점프 높이 하향 + 버섯 방해 강화) ===
+    // === 🍄 MARIO 로직 (움직이는 정답 블록 + 공중 2단 점프 + 농구골대 덩크) ===
     function spawnMarioStage(keepBoss = false) {
       mario.groundY = viewH - 36;
       mario.blocks = [];
@@ -1708,13 +1698,34 @@
       const leftMargin = Math.max(46, viewW * 0.12);
       const rightMargin = Math.max(76, viewW * 0.19);
       const spacing = Math.max(54, (viewW - leftMargin - rightMargin) / 3);
-      const jumpClearance = Math.min(132, Math.max(106, viewH * 0.42));
-      const blockY = Math.max(56, mario.groundY - jumpClearance);
+      const jumpClearance = Math.min(138, Math.max(108, viewH * 0.43));
+      const blockY = Math.max(66, mario.groundY - jumpClearance);
+
+      // 각 블록마다 좌우·위아래로 살아 움직이는 궤도 부여
+      const ampX = Math.min(20, Math.max(10, spacing * 0.24));
+      const ampY = Math.min(20, 12 + stage * 2);
+      const spdScale = 1 + Math.min(0.6, (stage - 1) * 0.15);
 
       for (let i = 0; i < 4; i++) {
         const bx = leftMargin + spacing * i;
-        const offsetY = (stage >= 2 && (i === 1 || i === 2)) ? -10 : 0;
-        mario.blocks.push({ optIdx: i, x: bx, y: blockY + offsetY, w: blockW, h: blockH, bump: 0, used: false });
+        const baseY = blockY + (i % 2 === 1 ? -10 : 4);
+        mario.blocks.push({
+          optIdx: i,
+          baseX: bx,
+          baseY: baseY,
+          x: bx,
+          y: baseY,
+          w: blockW,
+          h: blockH,
+          phaseX: i * 1.55 + Math.random() * 0.6,
+          phaseY: i * 1.9 + Math.random() * 0.6,
+          ampX: ampX,
+          ampY: ampY,
+          spdX: (0.0018 + (i % 2) * 0.0004) * spdScale,
+          spdY: (0.0023 + ((i + 1) % 2) * 0.0005) * spdScale,
+          bump: 0,
+          used: false
+        });
       }
 
       if (stage >= 2) {
@@ -1754,6 +1765,7 @@
           mario.py = mario.groundY;
           mario.vx = 0;
           mario.vy = 0;
+          mario.airJumpsLeft = 1;
           spawnNextRound(false);
           speakCurrentWord();
         }
@@ -1768,6 +1780,16 @@
       for (const c of mario.clouds) {
         c.x += c.spd;
         if (c.x > viewW + c.w) c.x = -c.w;
+      }
+
+      // 0) 정답/오답 블록 좌우·위아래 이동 업데이트
+      for (const b of mario.blocks) {
+        if (!b.used && !mario.doorOpen) {
+          const nx = b.baseX + Math.sin(now * b.spdX + b.phaseX) * b.ampX;
+          const ny = b.baseY + Math.sin(now * b.spdY + b.phaseY) * b.ampY;
+          b.x = Math.max(b.w / 2 + 12, Math.min(viewW - 62, nx));
+          b.y = Math.max(54, Math.min(mario.groundY - 76, ny));
+        }
       }
 
       // 1) 좌우 이동 (키보드 + 조이스틱 + 모바일 탭 자동이동)
@@ -1793,34 +1815,44 @@
       }
 
       if (move !== 0) {
-        mario.vx = move * 4.4;
+        mario.vx = move * 4.5;
         mario.facing = move > 0 ? 1 : -1;
       } else {
         mario.vx *= 0.72;
         if (Math.abs(mario.vx) < 0.2) mario.vx = 0;
       }
 
-      // 2) 코요테 타임 & 점프 버퍼
-      if (mario.onGround) mario.coyoteTimer = 7;
-      else if (mario.coyoteTimer > 0) mario.coyoteTimer--;
+      // 2) 코요테 타임 · 1단 점프 & 공중 2단 점프
+      if (mario.onGround) {
+        mario.coyoteTimer = 7;
+        mario.airJumpsLeft = 1;
+      } else if (mario.coyoteTimer > 0) {
+        mario.coyoteTimer--;
+      }
       if (mario.jumpBuffer > 0) mario.jumpBuffer--;
 
       if (mario.jumpBuffer > 0 && mario.coyoteTimer > 0) {
         if (mario.doorOpen) {
-          // 정답 후 골대 개방 시: 농구골대 높이까지 여유롭게 닿는 슈퍼 덩크 점프!
           const neededRise = Math.max(125, (mario.groundY - mario.doorY) + 34);
           mario.vy = -Math.max(12.2, Math.sqrt(neededRise));
           playSfx('combo');
           spawnParticles(mario.px, mario.py, '#fb923c', 12);
         } else {
-          // 일반 상태: 높아진 ? 블록에 딱 닿는 쾌적한 점프
-          mario.vy = -10.3;
+          mario.vy = -10.0;
           playSfx('jump');
           spawnParticles(mario.px, mario.py, '#fde68a', 6);
         }
         mario.onGround = false;
         mario.coyoteTimer = 0;
         mario.jumpBuffer = 0;
+      } else if (mario.jumpBuffer > 0 && mario.airJumpsLeft > 0) {
+        // 공중 2단 점프 발동!
+        mario.vy = mario.doorOpen ? -11.4 : -9.4;
+        mario.airJumpsLeft--;
+        mario.jumpBuffer = 0;
+        playSfx('doubleJump');
+        shockwaves.push({ x: mario.px, y: mario.py - 2, r: 5, maxR: 26, color: '#38bdf8', life: 12 });
+        spawnParticles(mario.px, mario.py, '#7dd3fc', 10);
       }
 
       // 3) 중력 & 착지
@@ -1845,12 +1877,12 @@
         }
       }
 
-      // 4) ? 블록 머리 박치기
+      // 4) 움직이는 블록 머리 박치기
       for (const b of mario.blocks) {
         if (b.bump > 0) b.bump = Math.max(0, b.bump - 1.5);
         if (!b.used && mario.vy < 0) {
           const headY = mario.py - 28;
-          if (Math.abs(mario.px - b.x) < b.w * 0.62 && headY <= b.y + b.h && headY >= b.y - 6) {
+          if (Math.abs(mario.px - b.x) < b.w * 0.65 && headY <= b.y + b.h + 2 && headY >= b.y - 8) {
             mario.vy = 2.2;
             b.bump = 9;
             b.used = true;
@@ -1860,7 +1892,7 @@
               return;
             } else {
               spawnParticles(b.x, b.y, '#f43f5e', 24);
-              triggerGameOver(`💥 오답 ?블록(${b.optIdx + 1}번) 박치기!`, chosen);
+              triggerGameOver(`💥 오답 블록(${b.optIdx + 1}번) 박치기!`, chosen);
               return;
             }
           }
@@ -1961,7 +1993,8 @@
           if (mario.vy > 0 && dy < -6) {
             m.alive = false;
             m.squash = 18;
-            mario.vy = -7.2;
+            mario.vy = -7.6;
+            mario.airJumpsLeft = 1; // 버섯 밟으면 공중 2단 점프 재충전!
             mario.stomps++;
             playSfx('stomp');
             spawnParticles(m.x, m.y - 10, '#fb923c', 14);
@@ -2017,7 +2050,6 @@
       const fontSize = viewW < 380 ? 9.5 : 10.5;
       ctx.font = `bold ${fontSize}px Galmuri11, monospace`;
 
-      // 최대 2줄 줄바꿈
       const words = text.split(' ');
       const lines = [];
       let cur = '';
@@ -2043,7 +2075,7 @@
       const boxW = Math.min(maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 12);
       const boxH = lines.length * lineH + 6;
       const bx = Math.max(4, Math.min(viewW - boxW - 4, cx - boxW / 2));
-      const by = Math.max(4, Math.min(viewH - boxH - 4, cy - boxH / 2));
+      const by = Math.max(34, Math.min(viewH - boxH - 4, cy - boxH / 2));
 
       drawRoundRect(bx, by, boxW, boxH, 4);
       ctx.fillStyle = 'rgba(7, 10, 18, 0.88)';
@@ -2065,7 +2097,7 @@
       if (!bossActive) return;
       const bw = Math.min(220, viewW * 0.56);
       const bx = (viewW - bw) / 2;
-      const by = 38;
+      const by = 36;
       ctx.save();
       drawRoundRect(bx, by, bw, 14, 4);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
@@ -2129,7 +2161,6 @@
       const boardW = cols * cellSize;
       const boardH = rows * cellSize;
 
-      // 원근 투시선
       ctx.save();
       ctx.strokeStyle = bossActive ? 'rgba(244,63,94,0.16)' : 'rgba(52,211,153,0.1)';
       ctx.lineWidth = 1;
@@ -2141,7 +2172,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // 체커보드
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           ctx.fillStyle = (x + y) % 2 === 0 ? activeTheme.gridA : activeTheme.gridB;
@@ -2161,7 +2191,6 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(offsetX - 1, offsetY - 1, boardW + 2, boardH + 2);
 
-      // 장애물
       for (const ob of obstacles) {
         if (ob.spawnAnim > 0.01) ob.spawnAnim *= 0.85;
         const ox = offsetX + ob.x * cellSize;
@@ -2179,7 +2208,6 @@
         ctx.strokeRect(ox + pad, oy + pad, sz, sz);
       }
 
-      // 먹이 + 뜻 말풍선
       for (const o of orbs) {
         o.pulse += 0.1;
         const col = ORB_COLORS[o.optIdx];
@@ -2205,7 +2233,6 @@
         }
       }
 
-      // 지렁이 (부드러운 틱 보간 + 플래시)
       const t = gameRunning && !isPaused && !isGameOver ? Math.min(1, (now - lastTickTime) / stepIntervalMs) : 1;
       if (snakeFlashFrames > 0) snakeFlashFrames--;
 
@@ -2261,7 +2288,6 @@
       ctx.fillStyle = '#040610';
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // 별빛 & 워프 스트릭
       const streakLen = shooter.warpBoost > 1 ? shooter.warpBoost * 1.1 : 0;
       for (const st of shooter.stars) {
         ctx.fillStyle = 'rgba(226,232,240,0.75)';
@@ -2272,7 +2298,6 @@
         }
       }
 
-      // 보스 모선
       if (bossActive) {
         ctx.save();
         ctx.translate(shooter.bossX, shooter.bossY);
@@ -2290,7 +2315,6 @@
         ctx.restore();
       }
 
-      // UFO + 조준 락온 + 뜻 말풍선
       for (const e of shooter.enemies) {
         const col = ORB_COLORS[e.optIdx];
         const locked = Math.abs(shooter.px - e.x) < 22;
@@ -2315,7 +2339,6 @@
         if (opt) drawMeaningTag(e.x, e.y + 24, opt.text, col, Math.min(108, viewW * 0.28));
       }
 
-      // 아군 레이저
       for (const b of shooter.bullets) {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(b.x - 2.5, b.y - 10, 5, 16);
@@ -2323,7 +2346,6 @@
         ctx.fillRect(b.x - 1, b.y - 8, 2, 12);
       }
 
-      // 적 에너지탄
       for (const eb of shooter.enemyBullets) {
         ctx.fillStyle = '#fb7185';
         ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.5, 0, Math.PI * 2); ctx.fill();
@@ -2331,7 +2353,6 @@
         ctx.beginPath(); ctx.arc(eb.x, eb.y, 2, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 플레이어 전투기 (뱅킹 + 쉴드 + 총구 섬광)
       ctx.save();
       ctx.translate(shooter.px, shooter.py + shooter.recoil);
       ctx.rotate(shooter.bank);
@@ -2358,7 +2379,7 @@
       drawBossHpBar();
     }
 
-    // === 렌더링: 🍄 MARIO (농구골대 + 빨간 점프 버섯) ===
+    // === 렌더링: 🍄 MARIO (움직이는 블록 + 2단 점프 + 농구골대) ===
     function drawMarioMode(now) {
       const grad = ctx.createLinearGradient(0, 0, 0, viewH);
       grad.addColorStop(0, '#0f172a');
@@ -2366,27 +2387,23 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // 구름
       ctx.fillStyle = 'rgba(148,163,184,0.16)';
       for (const c of mario.clouds) {
         drawRoundRect(c.x, c.y, c.w, 12, 6);
         ctx.fill();
       }
 
-      // 월드 표시
       ctx.fillStyle = 'rgba(226,232,240,0.65)';
       ctx.font = 'bold 10px Galmuri11, monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.fillText(`WORLD ${stage}-${mario.roomNum}`, 10, 8);
 
-      // 바닥
       const gy = mario.groundY;
       ctx.fillStyle = '#15803d';
       ctx.fillRect(0, gy, viewW, 6);
       ctx.fillStyle = '#78350f';
       ctx.fillRect(0, gy + 6, viewW, viewH - gy - 6);
 
-      // 보조 발판
       for (const p of mario.platforms) {
         drawRoundRect(p.x - p.w / 2, p.y, p.w, p.h, 3);
         ctx.fillStyle = '#b45309';
@@ -2396,7 +2413,7 @@
         ctx.stroke();
       }
 
-      // 오른쪽 상단 농구골대 입구 (점프 버튼에 가리지 않도록 공중 배치)
+      // 오른쪽 상단 농구골대 입구
       const hoopX = mario.doorX;
       const hoopY = mario.doorY;
       const rimX = hoopX - 12;
@@ -2445,7 +2462,7 @@
         ctx.fillText(mario.doorIsStageUp ? '🏀 STAGE 덩크!' : '🏀 덩크 ➔', rimX - 2, hoopY - 38 + bob);
       }
 
-      // ? 블록 + 뜻 말풍선
+      // 움직이는 정답/오답 블록 + 뜻 말풍선
       for (const b of mario.blocks) {
         const col = ORB_COLORS[b.optIdx];
         const by = b.y - b.bump;
@@ -2518,12 +2535,18 @@
       ctx.save();
       ctx.translate(mario.px, mario.py);
       if (mario.doorOpen) {
-        // 덩크 슈퍼 점프 활성화 오라
         const auraR = 19 + Math.sin(now * 0.015) * 2.5;
         ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(0, -14, auraR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (!mario.onGround && mario.airJumpsLeft > 0) {
+        // 공중에서 2단 점프 가능 표시(은은한 하늘색 발밑 링)
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 10, 3, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.fillStyle = '#ef4444';
@@ -2537,7 +2560,6 @@
       ctx.fillRect(ex, -17, 3, 3);
       ctx.restore();
 
-      // 다음 방 슬라이드 전환 커튼
       if (mario.transitionTimer > 0) {
         const half = mario.transitionMax / 2;
         const alpha = 1 - Math.abs(mario.transitionTimer - half) / half;
@@ -2666,15 +2688,15 @@
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keys.left = true; setDirection(-1, 0); }
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; setDirection(1, 0); }
       else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        if (!e.repeat && currentMode === 'MARIO') mario.jumpBuffer = 8;
         keys.up = true; setDirection(0, -1);
-        if (currentMode === 'MARIO') mario.jumpBuffer = 8;
         if (currentMode === 'SHOOTER') keys.fire = true;
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         keys.down = true; setDirection(0, 1);
       } else if (e.key === ' ') {
         if (currentMode === 'SHOOTER') keys.fire = true;
-        else if (currentMode === 'MARIO') mario.jumpBuffer = 8;
-        else togglePause();
+        else if (currentMode === 'MARIO') { if (!e.repeat) mario.jumpBuffer = 8; }
+        else if (!e.repeat) togglePause();
       }
     });
 
@@ -2706,12 +2728,16 @@
         shooter.px = Math.max(24, Math.min(viewW - 24, tapX));
         fireShooterLaser();
       } else if (currentMode === 'MARIO') {
+        // 공중에서 탭하면 즉시 2단 점프 발동!
+        if (!mario.onGround && mario.airJumpsLeft > 0) {
+          mario.jumpBuffer = 8;
+          return;
+        }
         if (mario.doorOpen) {
           mario.autoTargetX = mario.doorX - 12;
           mario.autoJumpReady = true;
           return;
         }
-        // 가장 가까운 ? 블록을 탭하면 그 아래로 달려가 자동 점프 박치기
         let bestB = null, bestDist = 999;
         for (const b of mario.blocks) {
           const d = Math.abs(tapX - b.x);
