@@ -536,13 +536,13 @@
 
     // 동의어 그룹 (서로의 오답 보기로 섞이지 않도록 차단)
     const SYNONYM_GROUPS = [
-      ['109', '181', '226'], // address, deal with, tackle
-      ['303', '304'],        // unaided eye, naked eye
-      ['111', '302'],        // compound, aggravate
-      ['045', '154', '277', '311'], // biology, programmed, hardwire, built-in
-      ['196', '229'],        // reflect, mirror
-      ['088', '067', '106'], // relevant, consequential, substantial
-      ['204', '298']         // independent, self-contained
+      ['109', '181', '226'],
+      ['303', '304'],
+      ['111', '302'],
+      ['045', '154', '277', '311'],
+      ['196', '229'],
+      ['088', '067', '106'],
+      ['204', '298']
     ];
 
     const CHAPTER_IDS = ['ALL', 'CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'CH7'];
@@ -578,7 +578,7 @@
     let stageBannerText = '';
 
     let recentIds = [];
-    let retryQueue = []; // 틀린 단어를 2~3문제 뒤에 재출제
+    let retryQueue = [];
     let currentWord = null;
     let currentQuestionWord = '';
     let currentOptions = [];
@@ -644,14 +644,17 @@
       bossX: 250, bossY: 66, bossDir: 1, bossFireCd: 65, bossHitFlash: 0
     };
 
-    // === MARIO 상태 (움직이는 블록 + 2단 점프 + 농구골대 덩크) ===
+    // === MARIO 상태 (메이플식 다층 발판 + 사다리 + 움직이는 블록 + 2단 점프 + 농구골대 덩크) ===
     const mario = {
       px: 90, py: 280, vx: 0, vy: 0, facing: 1,
       groundY: 320, onGround: true, coyoteTimer: 0, jumpBuffer: 0,
       airJumpsLeft: 1,
+      onLadder: false,
+      activeLadder: null,
+      dropThroughTimer: 0,
       invuln: 0, stomps: 0, roomNum: 1,
       autoTargetX: null, autoJumpReady: false,
-      blocks: [], platforms: [], mushrooms: [], coins: [], clouds: [],
+      blocks: [], platforms: [], ladders: [], mushrooms: [], coins: [], clouds: [],
       fireballs: [], homingStars: [],
       bossX: 250, bossY: 64, bossDir: 1, bossFireCd: 80, bossHitFlash: 0,
       doorOpen: false, doorX: 460, doorY: 118, doorAnim: 0, doorIsStageUp: false,
@@ -679,9 +682,9 @@
       MARIO: {
         title: 'SUPER VOCA',
         colorClass: 'text-amber-300',
-        desc: '버섯을 피해 움직이는 <strong class="text-amber-300">정답 블록</strong>을 <strong class="text-sky-300">2단 점프</strong>로 박치기하고, 우측 상단 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크해 다음 방으로 넘어가세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span> 단어 뜻을 여러 번 맞혀 격파!',
-        controls: 'PC: ←/→ 이동 · Space 2단 점프  |  세로: 블록·공중 탭  |  가로: 조이스틱 + ⬆점프',
-        ready: '🍄 방 진입 완료! 움직이는 정답 블록을 확인하세요',
+        desc: '<strong class="text-emerald-300">🪜 사다리</strong>와 <strong class="text-sky-300">2단 점프</strong>로 층을 오르내리며 버섯 대군을 피해 움직이는 <strong class="text-amber-300">정답 블록</strong>을 박치기하고, 우측 상단 <strong class="text-orange-300">🏀 농구골대</strong>로 덩크하세요!<br><span class="text-rose-300 font-bold">5번째 방: 불덩이 탄막을 던지는 보스 마왕!</span>',
+        controls: 'PC: ←/→ 이동 · ↑/↓ 사다리 · Space 2단 점프 · ↓+Space 하향점프',
+        ready: '🍄 방 진입 완료! 사다리와 층별 정답 블록을 확인하세요',
         statLabel: '🍄처치'
       }
     };
@@ -988,15 +991,15 @@
 
       shooter.py = viewH - 34;
       shooter.px = Math.max(26, Math.min(viewW - 26, shooter.px || viewW / 2));
-      mario.groundY = viewH - 36;
+      mario.groundY = viewH - 34;
       mario.doorX = viewW - 36;
       mario.doorY = getMarioHoopY();
       updateCameraMetrics(true);
     }
 
     function getMarioHoopY() {
-      const elev = Math.min(152, Math.max(108, viewH * 0.42));
-      return Math.max(62, mario.groundY - elev);
+      const elev = Math.min(155, Math.max(96, viewH * 0.44));
+      return Math.max(60, mario.groundY - elev);
     }
 
     // === 모드 & 챕터 전환 ===
@@ -1116,8 +1119,8 @@
       }));
 
       // MARIO 초기화
-      mario.groundY = viewH - 36;
-      mario.px = Math.max(44, viewW * 0.16);
+      mario.groundY = viewH - 34;
+      mario.px = Math.max(44, viewW * 0.14);
       mario.py = mario.groundY;
       mario.vx = 0;
       mario.vy = 0;
@@ -1126,6 +1129,9 @@
       mario.coyoteTimer = 0;
       mario.jumpBuffer = 0;
       mario.airJumpsLeft = 1;
+      mario.onLadder = false;
+      mario.activeLadder = null;
+      mario.dropThroughTimer = 0;
       mario.invuln = 0;
       mario.stomps = 0;
       mario.roomNum = 1;
@@ -1138,7 +1144,7 @@
       mario.doorIsStageUp = false;
       mario.transitionTimer = 0;
       mario.transitionSwapped = false;
-      mario.roundSafeTimer = 50;
+      mario.roundSafeTimer = 46;
       mario.mushRespawnTimer = 0;
       mario.clouds = Array.from({ length: 5 }, (_, i) => ({
         x: (i * 0.24 + 0.08) * viewW,
@@ -1673,16 +1679,20 @@
       }
     }
 
-    // === 🍄 MARIO 로직 (움직이는 정답 블록 + 공중 2단 점프 + 농구골대 덩크) ===
+    // === 🍄 MARIO 로직 (메이플스토리식 다층 발판 + 사다리 + 버섯 대군 + 움직이는 블록 + 농구골대) ===
     function spawnMarioStage(keepBoss = false) {
-      mario.groundY = viewH - 36;
+      mario.groundY = viewH - 34;
       mario.blocks = [];
       mario.platforms = [];
+      mario.ladders = [];
       mario.doorOpen = false;
       mario.doorAnim = 0;
       mario.doorX = viewW - 36;
       mario.doorY = getMarioHoopY();
       mario.doorIsStageUp = false;
+      mario.onLadder = false;
+      mario.activeLadder = null;
+      mario.dropThroughTimer = 0;
 
       if (!keepBoss) {
         mario.mushrooms = [];
@@ -1693,64 +1703,120 @@
         mario.mushRespawnTimer = 0;
       }
 
-      const blockW = Math.min(40, Math.max(30, viewW * 0.08));
-      const blockH = 28;
-      const leftMargin = Math.max(46, viewW * 0.12);
-      const rightMargin = Math.max(76, viewW * 0.19);
-      const spacing = Math.max(54, (viewW - leftMargin - rightMargin) / 3);
-      const jumpClearance = Math.min(138, Math.max(108, viewH * 0.43));
-      const blockY = Math.max(66, mario.groundY - jumpClearance);
+      // 1) 메이플식 다층 발판 & 사다리 설계 (세로/가로 화면 자동 적응)
+      const usableH = mario.groundY - 54;
+      const has3rdFloor = usableH >= 195;
+      const floor2Y = Math.round(mario.groundY - Math.min(82, Math.max(62, usableH * 0.36)));
+      const floor3Y = has3rdFloor
+        ? Math.round(floor2Y - Math.min(78, Math.max(60, usableH * 0.32)))
+        : floor2Y;
 
-      // 각 블록마다 좌우·위아래로 살아 움직이는 궤도 부여
-      const ampX = Math.min(20, Math.max(10, spacing * 0.24));
-      const ampY = Math.min(20, 12 + stage * 2);
-      const spdScale = 1 + Math.min(0.6, (stage - 1) * 0.15);
+      const platW2 = Math.min(138, Math.max(82, viewW * 0.32));
+      const leftPlatX = Math.max(platW2 / 2 + 12, viewW * 0.25);
+      const rightPlatX = Math.min(viewW - platW2 / 2 - 48, viewW * 0.68);
+
+      const p2L = { x: leftPlatX, y: floor2Y, w: platW2, h: 10, floor: 2 };
+      const p2R = { x: rightPlatX, y: floor2Y, w: platW2, h: 10, floor: 2 };
+      mario.platforms.push(p2L, p2R);
+
+      // 1층 ➔ 2층 나무 사다리 2개
+      mario.ladders.push({ x: Math.round(p2L.x - p2L.w * 0.24), topY: p2L.y, bottomY: mario.groundY });
+      mario.ladders.push({ x: Math.round(p2R.x + p2R.w * 0.18), topY: p2R.y, bottomY: mario.groundY });
+
+      let p3 = null;
+      if (has3rdFloor) {
+        const platW3 = Math.min(168, Math.max(96, viewW * 0.38));
+        p3 = { x: Math.round(viewW * 0.46), y: floor3Y, w: platW3, h: 10, floor: 3 };
+        mario.platforms.push(p3);
+        // 2층 ➔ 3층 나무 사다리 (좌측 발판 끝과 연결)
+        const lad3X = Math.round(Math.max(p3.x - p3.w * 0.32, Math.min(p2L.x + p2L.w * 0.32, p3.x - 14)));
+        mario.ladders.push({ x: lad3X, topY: p3.y, bottomY: p2L.y + 4 });
+      }
+
+      // 2) 층별로 분산 배치되는 움직이는 정답/오답 블록 4개
+      const blockW = Math.min(40, Math.max(30, viewW * 0.08));
+      const blockH = 26;
+      const spdScale = 1 + Math.min(0.65, (stage - 1) * 0.16);
+      const blockAnchors = has3rdFloor
+        ? [
+            { x: p2L.x - 6, y: p2L.y - 54 },
+            { x: p2R.x - 4, y: p2R.y - 54 },
+            { x: p3.x - p3.w * 0.26, y: Math.max(54, p3.y - 52) },
+            { x: p3.x + p3.w * 0.26, y: Math.max(54, p3.y - 52) }
+          ]
+        : [
+            { x: Math.max(46, viewW * 0.16), y: Math.max(54, floor2Y - 56) },
+            { x: Math.max(100, viewW * 0.36), y: Math.max(54, floor2Y - 52) },
+            { x: Math.min(viewW - 108, viewW * 0.56), y: Math.max(54, floor2Y - 56) },
+            { x: Math.min(viewW - 64, viewW * 0.76), y: Math.max(54, floor2Y - 52) }
+          ];
 
       for (let i = 0; i < 4; i++) {
-        const bx = leftMargin + spacing * i;
-        const baseY = blockY + (i % 2 === 1 ? -10 : 4);
+        const a = blockAnchors[i];
         mario.blocks.push({
           optIdx: i,
-          baseX: bx,
-          baseY: baseY,
-          x: bx,
-          y: baseY,
+          baseX: a.x,
+          baseY: a.y,
+          x: a.x,
+          y: a.y,
           w: blockW,
           h: blockH,
           phaseX: i * 1.55 + Math.random() * 0.6,
           phaseY: i * 1.9 + Math.random() * 0.6,
-          ampX: ampX,
-          ampY: ampY,
+          ampX: Math.min(18, 10 + stage * 2),
+          ampY: Math.min(14, 8 + stage * 1.5),
           spdX: (0.0018 + (i % 2) * 0.0004) * spdScale,
-          spdY: (0.0023 + ((i + 1) % 2) * 0.0005) * spdScale,
+          spdY: (0.0022 + ((i + 1) % 2) * 0.0005) * spdScale,
           bump: 0,
           used: false
         });
       }
 
-      if (stage >= 2) {
-        mario.platforms.push({ x: viewW * 0.28, y: mario.groundY - 56, w: 66, h: 10 });
-        mario.platforms.push({ x: viewW * 0.68, y: mario.groundY - 56, w: 66, h: 10 });
-      }
-
+      // 3) 스테이지별 버섯 대군 생성 (바닥 + 2층·3층 발판 순찰!)
       if (!keepBoss) {
-        const mushCount = bossActive ? 2 : Math.min(4, stage + 1);
-        const mushSpeed = Math.min(2.6, 1.35 + (stage - 1) * 0.3);
-        for (let i = 0; i < mushCount; i++) {
-          const spawnLeft = (i % 2 === 0) ? (mario.px > viewW / 2) : (mario.px <= viewW / 2);
-          const mx = spawnLeft ? (30 + i * 32) : (viewW - 44 - i * 32);
-          const isHopper = (i % 2 === 1) || stage >= 2 || bossActive;
-          mario.mushrooms.push({
-            x: Math.max(24, Math.min(viewW - 24, mx)),
-            y: mario.groundY,
-            vx: spawnLeft ? mushSpeed : -mushSpeed,
-            vy: 0,
-            hopper: isHopper,
-            hopTimer: 40 + i * 28 + Math.floor(Math.random() * 40),
-            alive: true,
-            squash: 0,
-            step: Math.random() * Math.PI * 2
-          });
+        const totalMush = Math.min(7, 2 + stage + (bossActive ? 1 : 0));
+        const baseSpeed = Math.min(2.9, 1.45 + (stage - 1) * 0.32);
+
+        for (let i = 0; i < totalMush; i++) {
+          const onPlat = (i >= 2) && mario.platforms.length > 0;
+          if (onPlat) {
+            const plat = mario.platforms[(i - 2) % mario.platforms.length];
+            const minX = plat.x - plat.w / 2 + 12;
+            const maxX = plat.x + plat.w / 2 - 12;
+            const spd = baseSpeed * (0.85 + (i % 2) * 0.2);
+            mario.mushrooms.push({
+              x: plat.x + (i % 2 === 0 ? -12 : 12),
+              y: plat.y,
+              baseY: plat.y,
+              minX,
+              maxX,
+              vx: i % 2 === 0 ? spd : -spd,
+              vy: 0,
+              hopper: stage >= 2 && (i % 2 === 0),
+              hopTimer: 50 + i * 24,
+              alive: true,
+              squash: 0,
+              step: Math.random() * Math.PI * 2
+            });
+          } else {
+            const spawnLeft = (i % 2 === 0) ? (mario.px > viewW / 2) : (mario.px <= viewW / 2);
+            const mx = spawnLeft ? (28 + i * 36) : (viewW - 42 - i * 36);
+            const spd = baseSpeed * (1 + (i % 2) * 0.15);
+            mario.mushrooms.push({
+              x: Math.max(24, Math.min(viewW - 24, mx)),
+              y: mario.groundY,
+              baseY: mario.groundY,
+              minX: 20,
+              maxX: viewW - 20,
+              vx: spawnLeft ? spd : -spd,
+              vy: 0,
+              hopper: (i % 2 === 1) || stage >= 2 || bossActive,
+              hopTimer: 38 + i * 26 + Math.floor(Math.random() * 35),
+              alive: true,
+              squash: 0,
+              step: Math.random() * Math.PI * 2
+            });
+          }
         }
       }
     }
@@ -1766,6 +1832,8 @@
           mario.vx = 0;
           mario.vy = 0;
           mario.airJumpsLeft = 1;
+          mario.onLadder = false;
+          mario.activeLadder = null;
           spawnNextRound(false);
           speakCurrentWord();
         }
@@ -1775,6 +1843,7 @@
       if (mario.invuln > 0) mario.invuln--;
       if (mario.roundSafeTimer > 0) mario.roundSafeTimer--;
       if (mario.bossHitFlash > 0) mario.bossHitFlash--;
+      if (mario.dropThroughTimer > 0) mario.dropThroughTimer--;
       if (mario.doorOpen && mario.doorAnim < 1) mario.doorAnim = Math.min(1, mario.doorAnim + 0.08);
 
       for (const c of mario.clouds) {
@@ -1782,17 +1851,17 @@
         if (c.x > viewW + c.w) c.x = -c.w;
       }
 
-      // 0) 정답/오답 블록 좌우·위아래 이동 업데이트
+      // 0) 정답/오답 블록 좌우·위아래 이동
       for (const b of mario.blocks) {
         if (!b.used && !mario.doorOpen) {
           const nx = b.baseX + Math.sin(now * b.spdX + b.phaseX) * b.ampX;
           const ny = b.baseY + Math.sin(now * b.spdY + b.phaseY) * b.ampY;
           b.x = Math.max(b.w / 2 + 12, Math.min(viewW - 62, nx));
-          b.y = Math.max(54, Math.min(mario.groundY - 76, ny));
+          b.y = Math.max(48, Math.min(mario.groundY - 62, ny));
         }
       }
 
-      // 1) 좌우 이동 (키보드 + 조이스틱 + 모바일 탭 자동이동)
+      // 1) 입력 수집 (키보드 + 조이스틱 + 모바일 탭)
       let move = 0;
       if (keys.left) { move -= 1; mario.autoTargetX = null; }
       if (keys.right) { move += 1; mario.autoTargetX = null; }
@@ -1801,86 +1870,151 @@
         mario.autoTargetX = null;
       }
 
-      if (mario.autoTargetX !== null) {
-        const diff = mario.autoTargetX - mario.px;
-        if (Math.abs(diff) > 6) {
-          move = Math.sign(diff);
-        } else {
+      const wantUp = keys.up || (joyState.active && joyState.dy < -0.45);
+      const wantDown = keys.down || (joyState.active && joyState.dy > 0.45);
+
+      // 1-2) 메이플식 사다리 타기 감지 & 이동
+      let nearLadder = null;
+      for (const lad of mario.ladders) {
+        if (Math.abs(mario.px - lad.x) < 16 && mario.py >= lad.topY - 8 && mario.py <= lad.bottomY + 8) {
+          nearLadder = lad;
+          break;
+        }
+      }
+
+      if (!mario.onLadder && nearLadder) {
+        if ((wantUp && mario.py > nearLadder.topY + 4) || (wantDown && mario.py < nearLadder.bottomY - 4)) {
+          mario.onLadder = true;
+          mario.activeLadder = nearLadder;
+          mario.vx = 0;
+          mario.vy = 0;
+          mario.onGround = false;
+          mario.airJumpsLeft = 1;
           mario.autoTargetX = null;
-          if (mario.autoJumpReady) {
-            mario.jumpBuffer = 8;
-            mario.autoJumpReady = false;
+        }
+      }
+
+      if (mario.onLadder && mario.activeLadder) {
+        const lad = mario.activeLadder;
+        mario.px += (lad.x - mario.px) * 0.35;
+        mario.vy = 0;
+        mario.airJumpsLeft = 1;
+
+        if (wantUp) mario.py -= 3.2;
+        else if (wantDown) mario.py += 3.2;
+
+        // 사다리에서 점프하면 뛰어내림!
+        if (mario.jumpBuffer > 0) {
+          mario.onLadder = false;
+          mario.activeLadder = null;
+          mario.vy = mario.doorOpen ? -11.4 : -9.8;
+          mario.vx = move * 4.5;
+          mario.jumpBuffer = 0;
+          playSfx('jump');
+        } else if (mario.py <= lad.topY) {
+          mario.py = lad.topY;
+          mario.onLadder = false;
+          mario.activeLadder = null;
+          mario.onGround = true;
+        } else if (mario.py >= lad.bottomY) {
+          mario.py = lad.bottomY;
+          mario.onLadder = false;
+          mario.activeLadder = null;
+          mario.onGround = true;
+        } else if (Math.abs(move) > 0.65 && !wantUp && !wantDown) {
+          // 좌우로 세게 밀면 사다리에서 이탈
+          mario.onLadder = false;
+          mario.activeLadder = null;
+        }
+      } else {
+        // 일반 이동 + 점프 물리
+        if (mario.autoTargetX !== null) {
+          const diff = mario.autoTargetX - mario.px;
+          if (Math.abs(diff) > 6) {
+            move = Math.sign(diff);
+          } else {
+            mario.autoTargetX = null;
+            if (mario.autoJumpReady) {
+              mario.jumpBuffer = 8;
+              mario.autoJumpReady = false;
+            }
           }
         }
-      }
 
-      if (move !== 0) {
-        mario.vx = move * 4.5;
-        mario.facing = move > 0 ? 1 : -1;
-      } else {
-        mario.vx *= 0.72;
-        if (Math.abs(mario.vx) < 0.2) mario.vx = 0;
-      }
-
-      // 2) 코요테 타임 · 1단 점프 & 공중 2단 점프
-      if (mario.onGround) {
-        mario.coyoteTimer = 7;
-        mario.airJumpsLeft = 1;
-      } else if (mario.coyoteTimer > 0) {
-        mario.coyoteTimer--;
-      }
-      if (mario.jumpBuffer > 0) mario.jumpBuffer--;
-
-      if (mario.jumpBuffer > 0 && mario.coyoteTimer > 0) {
-        if (mario.doorOpen) {
-          const neededRise = Math.max(125, (mario.groundY - mario.doorY) + 34);
-          mario.vy = -Math.max(12.2, Math.sqrt(neededRise));
-          playSfx('combo');
-          spawnParticles(mario.px, mario.py, '#fb923c', 12);
+        if (move !== 0) {
+          mario.vx = move * 4.5;
+          mario.facing = move > 0 ? 1 : -1;
         } else {
-          mario.vy = -10.0;
-          playSfx('jump');
-          spawnParticles(mario.px, mario.py, '#fde68a', 6);
+          mario.vx *= 0.72;
+          if (Math.abs(mario.vx) < 0.2) mario.vx = 0;
         }
+
+        if (mario.onGround) {
+          mario.coyoteTimer = 7;
+          mario.airJumpsLeft = 1;
+        } else if (mario.coyoteTimer > 0) {
+          mario.coyoteTimer--;
+        }
+        if (mario.jumpBuffer > 0) mario.jumpBuffer--;
+
+        // 하향 점프 (위층 발판에서 ↓ + Space)
+        if (mario.jumpBuffer > 0 && mario.onGround && wantDown && mario.py < mario.groundY - 4) {
+          mario.dropThroughTimer = 14;
+          mario.onGround = false;
+          mario.vy = 2.6;
+          mario.jumpBuffer = 0;
+          playSfx('turn');
+        } else if (mario.jumpBuffer > 0 && mario.coyoteTimer > 0) {
+          if (mario.doorOpen) {
+            const neededRise = Math.max(125, (mario.groundY - mario.doorY) + 34);
+            mario.vy = -Math.max(12.2, Math.sqrt(neededRise));
+            playSfx('combo');
+            spawnParticles(mario.px, mario.py, '#fb923c', 12);
+          } else {
+            mario.vy = -9.9;
+            playSfx('jump');
+            spawnParticles(mario.px, mario.py, '#fde68a', 6);
+          }
+          mario.onGround = false;
+          mario.coyoteTimer = 0;
+          mario.jumpBuffer = 0;
+        } else if (mario.jumpBuffer > 0 && mario.airJumpsLeft > 0) {
+          mario.vy = mario.doorOpen ? -11.4 : -9.4;
+          mario.airJumpsLeft--;
+          mario.jumpBuffer = 0;
+          playSfx('doubleJump');
+          shockwaves.push({ x: mario.px, y: mario.py - 2, r: 5, maxR: 26, color: '#38bdf8', life: 12 });
+          spawnParticles(mario.px, mario.py, '#7dd3fc', 10);
+        }
+
+        const prevY = mario.py;
+        mario.vy = Math.min(11.5, mario.vy + 0.5);
+        mario.px += mario.vx;
+        mario.py += mario.vy;
+        mario.px = Math.max(18, Math.min(viewW - 18, mario.px));
         mario.onGround = false;
-        mario.coyoteTimer = 0;
-        mario.jumpBuffer = 0;
-      } else if (mario.jumpBuffer > 0 && mario.airJumpsLeft > 0) {
-        // 공중 2단 점프 발동!
-        mario.vy = mario.doorOpen ? -11.4 : -9.4;
-        mario.airJumpsLeft--;
-        mario.jumpBuffer = 0;
-        playSfx('doubleJump');
-        shockwaves.push({ x: mario.px, y: mario.py - 2, r: 5, maxR: 26, color: '#38bdf8', life: 12 });
-        spawnParticles(mario.px, mario.py, '#7dd3fc', 10);
-      }
 
-      // 3) 중력 & 착지
-      const prevY = mario.py;
-      mario.vy = Math.min(11.5, mario.vy + 0.5);
-      mario.px += mario.vx;
-      mario.py += mario.vy;
-      mario.px = Math.max(18, Math.min(viewW - 18, mario.px));
-      mario.onGround = false;
-
-      if (mario.py >= mario.groundY) {
-        mario.py = mario.groundY;
-        mario.vy = 0;
-        mario.onGround = true;
-      }
-
-      for (const p of mario.platforms) {
-        if (mario.vy >= 0 && prevY <= p.y + 4 && mario.py >= p.y && Math.abs(mario.px - p.x) <= p.w / 2 + 8) {
-          mario.py = p.y;
+        if (mario.py >= mario.groundY) {
+          mario.py = mario.groundY;
           mario.vy = 0;
           mario.onGround = true;
+        }
+
+        if (mario.dropThroughTimer <= 0) {
+          for (const p of mario.platforms) {
+            if (mario.vy >= 0 && prevY <= p.y + 5 && mario.py >= p.y && Math.abs(mario.px - p.x) <= p.w / 2 + 8) {
+              mario.py = p.y;
+              mario.vy = 0;
+              mario.onGround = true;
+            }
+          }
         }
       }
 
       // 4) 움직이는 블록 머리 박치기
       for (const b of mario.blocks) {
         if (b.bump > 0) b.bump = Math.max(0, b.bump - 1.5);
-        if (!b.used && mario.vy < 0) {
+        if (!b.used && !mario.onLadder && mario.vy < 0) {
           const headY = mario.py - 28;
           if (Math.abs(mario.px - b.x) < b.w * 0.65 && headY <= b.y + b.h + 2 && headY >= b.y - 8) {
             mario.vy = 2.2;
@@ -1913,7 +2047,7 @@
         }
       }
 
-      // 코인 & 호밍 스타 업데이트
+      // 코인 & 호밍 스타
       for (let i = mario.coins.length - 1; i >= 0; i--) {
         const c = mario.coins[i];
         c.y += c.vy; c.vy += 0.35; c.spin += 0.35; c.life--;
@@ -1956,7 +2090,7 @@
         }
       }
 
-      // 5) 버섯 몬스터 이동 (순찰 + 빨간 점프 방해) & 밟기/충돌 판정
+      // 5) 각 층을 순찰하는 버섯 대군 이동 & 밟기/충돌 판정
       let aliveMushCount = 0;
       for (let i = mario.mushrooms.length - 1; i >= 0; i--) {
         const m = mario.mushrooms[i];
@@ -1968,33 +2102,33 @@
         aliveMushCount++;
         m.step += 0.16;
         m.x += m.vx;
-        if (m.x < 20) { m.x = 20; m.vx = Math.abs(m.vx); }
-        if (m.x > viewW - 20) { m.x = viewW - 20; m.vx = -Math.abs(m.vx); }
+        if (m.x <= m.minX) { m.x = m.minX; m.vx = Math.abs(m.vx); }
+        if (m.x >= m.maxX) { m.x = m.maxX; m.vx = -Math.abs(m.vx); }
 
         if (m.hopper) {
-          if (m.y >= mario.groundY - 0.5) {
-            m.y = mario.groundY;
+          if (m.y >= m.baseY - 0.5) {
+            m.y = m.baseY;
             m.vy = 0;
             m.hopTimer--;
             if (m.hopTimer <= 0) {
-              m.vy = -6.8;
-              m.hopTimer = Math.max(48, 96 - stage * 10) + Math.floor(Math.random() * 40);
+              m.vy = -6.5;
+              m.hopTimer = Math.max(44, 92 - stage * 10) + Math.floor(Math.random() * 36);
             }
           } else {
             m.vy = Math.min(9, m.vy + 0.36);
             m.y += m.vy;
-            if (m.y >= mario.groundY) { m.y = mario.groundY; m.vy = 0; }
+            if (m.y >= m.baseY) { m.y = m.baseY; m.vy = 0; }
           }
         }
 
         const dx = Math.abs(mario.px - m.x);
         const dy = mario.py - m.y;
-        if (dx < 21 && dy > -26 && dy < 12) {
-          if (mario.vy > 0 && dy < -6) {
+        if (dx < 20 && dy > -26 && dy < 12) {
+          if (!mario.onLadder && mario.vy > 0 && dy < -6) {
             m.alive = false;
             m.squash = 18;
             mario.vy = -7.6;
-            mario.airJumpsLeft = 1; // 버섯 밟으면 공중 2단 점프 재충전!
+            mario.airJumpsLeft = 1;
             mario.stomps++;
             playSfx('stomp');
             spawnParticles(m.x, m.y - 10, '#fb923c', 14);
@@ -2008,23 +2142,48 @@
         }
       }
 
-      if (!mario.doorOpen && aliveMushCount === 0) {
+      // 스테이지가 오를수록 증원 버섯이 더 빠르게 재등장
+      const targetMinMush = Math.min(4, 1 + Math.floor(stage / 2));
+      if (!mario.doorOpen && aliveMushCount < targetMinMush) {
         mario.mushRespawnTimer++;
-        if (mario.mushRespawnTimer >= 135) {
+        const respawnDelay = Math.max(75, 130 - stage * 12);
+        if (mario.mushRespawnTimer >= respawnDelay) {
           mario.mushRespawnTimer = 0;
-          const fromLeft = mario.px > viewW / 2;
-          const spd = Math.min(2.65, 1.45 + (stage - 1) * 0.32);
-          mario.mushrooms.push({
-            x: fromLeft ? 24 : viewW - 24,
-            y: mario.groundY,
-            vx: fromLeft ? spd : -spd,
-            vy: 0,
-            hopper: true,
-            hopTimer: 45,
-            alive: true,
-            squash: 0,
-            step: 0
-          });
+          const spawnOnPlat = mario.platforms.length > 0 && Math.random() < 0.45;
+          const spd = Math.min(2.9, 1.5 + (stage - 1) * 0.32);
+          if (spawnOnPlat) {
+            const p = mario.platforms[Math.floor(Math.random() * mario.platforms.length)];
+            mario.mushrooms.push({
+              x: p.x,
+              y: p.y,
+              baseY: p.y,
+              minX: p.x - p.w / 2 + 12,
+              maxX: p.x + p.w / 2 - 12,
+              vx: Math.random() < 0.5 ? spd : -spd,
+              vy: 0,
+              hopper: stage >= 2,
+              hopTimer: 50,
+              alive: true,
+              squash: 0,
+              step: 0
+            });
+          } else {
+            const fromLeft = mario.px > viewW / 2;
+            mario.mushrooms.push({
+              x: fromLeft ? 24 : viewW - 24,
+              y: mario.groundY,
+              baseY: mario.groundY,
+              minX: 20,
+              maxX: viewW - 20,
+              vx: fromLeft ? spd : -spd,
+              vy: 0,
+              hopper: true,
+              hopTimer: 42,
+              alive: true,
+              squash: 0,
+              step: 0
+            });
+          }
         }
       }
     }
@@ -2119,7 +2278,6 @@
       ctx.restore();
     }
 
-    // 캔버스 내부 최상단 문제 영단어 배너 (모바일 어떤 화면에서도 100% 표시)
     function drawCanvasWordHUD() {
       if (!currentQuestionWord) return;
       ctx.save();
@@ -2379,7 +2537,7 @@
       drawBossHpBar();
     }
 
-    // === 렌더링: 🍄 MARIO (움직이는 블록 + 2단 점프 + 농구골대) ===
+    // === 렌더링: 🍄 MARIO (메이플식 다층 발판 + 사다리 + 움직이는 블록 + 농구골대) ===
     function drawMarioMode(now) {
       const grad = ctx.createLinearGradient(0, 0, 0, viewH);
       grad.addColorStop(0, '#0f172a');
@@ -2398,19 +2556,46 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.fillText(`WORLD ${stage}-${mario.roomNum}`, 10, 8);
 
+      // 1층 잔디 바닥
       const gy = mario.groundY;
       ctx.fillStyle = '#15803d';
       ctx.fillRect(0, gy, viewW, 6);
       ctx.fillStyle = '#78350f';
       ctx.fillRect(0, gy + 6, viewW, viewH - gy - 6);
 
+      // 메이플식 2층·3층 잔디/나무 발판
       for (const p of mario.platforms) {
         drawRoundRect(p.x - p.w / 2, p.y, p.w, p.h, 3);
-        ctx.fillStyle = '#b45309';
+        ctx.fillStyle = '#92400e';
         ctx.fill();
-        ctx.strokeStyle = '#fcd34d';
-        ctx.lineWidth = 1.2;
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(p.x - p.w / 2 + 1, p.y, p.w - 2, 3.5);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
+      }
+
+      // 메이플식 나무 사다리 렌더링
+      for (const lad of mario.ladders) {
+        ctx.save();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(lad.x - 6, lad.topY);
+        ctx.lineTo(lad.x - 6, lad.bottomY);
+        ctx.moveTo(lad.x + 6, lad.topY);
+        ctx.lineTo(lad.x + 6, lad.bottomY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let ry = lad.topY + 8; ry < lad.bottomY - 4; ry += 11) {
+          ctx.moveTo(lad.x - 6, ry);
+          ctx.lineTo(lad.x + 6, ry);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
 
       // 오른쪽 상단 농구골대 입구
@@ -2541,8 +2726,7 @@
         ctx.beginPath();
         ctx.arc(0, -14, auraR, 0, Math.PI * 2);
         ctx.stroke();
-      } else if (!mario.onGround && mario.airJumpsLeft > 0) {
-        // 공중에서 2단 점프 가능 표시(은은한 하늘색 발밑 링)
+      } else if (!mario.onGround && !mario.onLadder && mario.airJumpsLeft > 0) {
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2555,9 +2739,11 @@
       ctx.fillRect(-7, -20, 14, 9);
       ctx.fillStyle = '#2563eb';
       ctx.fillRect(-8, -11, 16, 11);
-      ctx.fillStyle = '#0f172a';
-      const ex = mario.facing > 0 ? 2 : -5;
-      ctx.fillRect(ex, -17, 3, 3);
+      if (!mario.onLadder) {
+        ctx.fillStyle = '#0f172a';
+        const ex = mario.facing > 0 ? 2 : -5;
+        ctx.fillRect(ex, -17, 3, 3);
+      }
       ctx.restore();
 
       if (mario.transitionTimer > 0) {
@@ -2688,7 +2874,11 @@
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keys.left = true; setDirection(-1, 0); }
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; setDirection(1, 0); }
       else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-        if (!e.repeat && currentMode === 'MARIO') mario.jumpBuffer = 8;
+        if (!e.repeat && currentMode === 'MARIO') {
+          // 사다리 바로 앞이 아니면 점프, 사다리 앞이면 사다리 타기 우선
+          const onOrNearLad = mario.onLadder || mario.ladders.some(l => Math.abs(mario.px - l.x) < 16 && mario.py >= l.topY - 6 && mario.py <= l.bottomY + 6);
+          if (!onOrNearLad) mario.jumpBuffer = 8;
+        }
         keys.up = true; setDirection(0, -1);
         if (currentMode === 'SHOOTER') keys.fire = true;
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
@@ -2728,8 +2918,7 @@
         shooter.px = Math.max(24, Math.min(viewW - 24, tapX));
         fireShooterLaser();
       } else if (currentMode === 'MARIO') {
-        // 공중에서 탭하면 즉시 2단 점프 발동!
-        if (!mario.onGround && mario.airJumpsLeft > 0) {
+        if (!mario.onGround && !mario.onLadder && mario.airJumpsLeft > 0) {
           mario.jumpBuffer = 8;
           return;
         }
@@ -2740,15 +2929,15 @@
         }
         let bestB = null, bestDist = 999;
         for (const b of mario.blocks) {
-          const d = Math.abs(tapX - b.x);
+          const d = Math.hypot(tapX - b.x, tapY - b.y);
           if (d < bestDist) { bestDist = d; bestB = b; }
         }
-        if (bestB && bestDist < 54 && tapY < mario.groundY - 24) {
+        if (bestB && bestDist < 62) {
           mario.autoTargetX = bestB.x;
           mario.autoJumpReady = true;
         } else {
           mario.autoTargetX = tapX;
-          mario.autoJumpReady = tapY < mario.groundY - 60;
+          mario.autoJumpReady = tapY < mario.py - 28;
         }
       }
     }
@@ -2780,8 +2969,13 @@
       if (currentMode === 'SNAKE') {
         if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
         else setDirection(0, dy > 0 ? 1 : -1);
-      } else if (currentMode === 'MARIO' && dy < -24) {
-        mario.jumpBuffer = 8;
+      } else if (currentMode === 'MARIO') {
+        if (dy < -24) mario.jumpBuffer = 8;
+        else if (dy > 28 && mario.onGround && mario.py < mario.groundY - 4) {
+          mario.dropThroughTimer = 14;
+          mario.onGround = false;
+          mario.vy = 2.6;
+        }
       }
     }, { passive: true });
 
@@ -2867,13 +3061,6 @@
             else if (nd === 'L') setDirection(-1, 0);
             else if (nd === 'D') setDirection(0, 1);
             else setDirection(0, -1);
-          }
-        } else if (currentMode === 'MARIO') {
-          if (joyState.dy < -0.62 && !joyState.jumpTriggered) {
-            joyState.jumpTriggered = true;
-            mario.jumpBuffer = 8;
-          } else if (joyState.dy > -0.35) {
-            joyState.jumpTriggered = false;
           }
         }
       });
