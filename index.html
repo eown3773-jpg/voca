@@ -1794,6 +1794,9 @@
     // === 🚀 SHOOTER 동적 섹터 & 편대 로직 ===
     function spawnShooterWave(keepBoss = false) {
       shooter.enemies = [];
+      // 새 웨이브/보스 문제 출제 시 화면에 남아 있던 아군 연발 탄환을 모두 제거해 다음 단어 오격 방지
+      shooter.bullets = [];
+      shooter.fireCd = Math.max(shooter.fireCd, 18);
       if (!keepBoss) shooter.enemyBullets = [];
 
       const sec = SHOOTER_SECTORS[shooter.sectorIdx % SHOOTER_SECTORS.length];
@@ -1813,10 +1816,11 @@
         }
       }
 
-      const margin = Math.max(46, shooter.canyonInset + 38, viewW * 0.13);
+      const margin = Math.max(40, shooter.canyonInset + 34, viewW * 0.12);
       const spacing = (viewW - margin * 2) / 3;
       const baseSpd = Math.min(0.92, 0.28 + (stage - 1) * 0.1 + streak * 0.014);
       const baseY = bossActive ? 112 : 66;
+      const safeSway = Math.min(9, Math.max(3, spacing * 0.12), 4 + stage * 1.1);
 
       // 4종 UFO 편대 모양 (0: 지그재그, 1: V자, 2: 아치, 3: 계단)
       const form = shooter.formationIdx % 4;
@@ -1836,7 +1840,7 @@
           y: baseY + yOffsets[i],
           spd: baseSpd,
           phase: i * 1.4,
-          swayAmp: Math.min(12, 5 + stage * 1.4),
+          swayAmp: safeSway,
           fireCd: Math.max(55, 130 - stage * 14) + Math.floor(Math.random() * 80)
         });
       }
@@ -1844,14 +1848,23 @@
 
     function fireShooterLaser() {
       if (shooter.fireCd > 0) return;
-      shooter.fireCd = 13;
+      const level = shooter.powerLevel;
+      shooter.fireCd = level === 1 ? 14 : level === 2 ? 12 : 10;
       shooter.recoil = 4;
       shooter.muzzleFlash = 4;
       playSfx('shoot');
 
-      const offsets = shooter.powerLevel === 1 ? [0] : shooter.powerLevel === 2 ? [-5, 5] : [-8, 0, 8];
-      for (const ox of offsets) {
-        shooter.bullets.push({ x: shooter.px + ox, y: shooter.py - 18, vy: -10.5 });
+      // Lv.2·Lv.3도 좌우 퍼짐 없이 정중앙 동일 X축 앞뒤 연발로 발사 (옆 단어 오격 완전 차단)
+      const spd = level === 1 ? -10.5 : level === 2 ? -11.5 : -12.5;
+      if (level === 1) {
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 18, vy: spd, lv: 1 });
+      } else if (level === 2) {
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 16, vy: spd, lv: 2 });
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 30, vy: spd, lv: 2 });
+      } else {
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 14, vy: spd, lv: 3 });
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 26, vy: spd, lv: 3 });
+        shooter.bullets.push({ x: shooter.px, y: shooter.py - 38, vy: spd, lv: 3 });
       }
     }
 
@@ -1933,25 +1946,32 @@
       for (let i = shooter.bullets.length - 1; i >= 0; i--) {
         const b = shooter.bullets[i];
         b.y += b.vy;
-        if (b.y < -12) { shooter.bullets.splice(i, 1); continue; }
+        if (b.y < -16) { shooter.bullets.splice(i, 1); continue; }
 
-        let hit = false;
+        // 가장 정중앙에 가까운 단일 UFO만 정밀 판정
+        let closestEnemy = null;
+        let closestDx = 17;
         for (const e of shooter.enemies) {
-          if (Math.abs(b.x - e.x) < 20 && Math.abs(b.y - e.y) < 16) {
-            shooter.bullets.splice(i, 1);
-            hit = true;
-            const chosen = currentOptions[e.optIdx];
-            if (chosen && chosen.isCorrect) {
-              handleCorrectAnswer(e.x, e.y, ORB_COLORS[e.optIdx].fill);
-              return;
-            } else {
-              spawnParticles(e.x, e.y, '#f43f5e', 24);
-              triggerGameOver(`💥 오답 UFO(${e.optIdx + 1}번) 격추!`, chosen);
-              return;
-            }
+          const dx = Math.abs(b.x - e.x);
+          if (dx < closestDx && Math.abs(b.y - e.y) < 15) {
+            closestDx = dx;
+            closestEnemy = e;
           }
         }
-        if (hit) break;
+
+        if (closestEnemy) {
+          shooter.bullets.splice(i, 1);
+          const chosen = currentOptions[closestEnemy.optIdx];
+          if (chosen && chosen.isCorrect) {
+            shooter.bullets = [];
+            handleCorrectAnswer(closestEnemy.x, closestEnemy.y, ORB_COLORS[closestEnemy.optIdx].fill);
+            return;
+          } else {
+            spawnParticles(closestEnemy.x, closestEnemy.y, '#f43f5e', 24);
+            triggerGameOver(`💥 오답 UFO(${closestEnemy.optIdx + 1}번) 격추!`, chosen);
+            return;
+          }
+        }
       }
 
       for (const e of shooter.enemies) {
@@ -3012,8 +3032,9 @@
       }
 
       for (const b of shooter.bullets) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(b.x - 2.5, b.y - 10, 5, 16);
+        const bw = b.lv === 3 ? 6 : b.lv === 2 ? 5.5 : 5;
+        ctx.fillStyle = b.lv === 3 ? '#facc15' : b.lv === 2 ? '#34d399' : '#38bdf8';
+        ctx.fillRect(b.x - bw / 2, b.y - 10, bw, 16);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(b.x - 1, b.y - 8, 2, 12);
       }
@@ -3796,7 +3817,6 @@
         resizeCanvas();
         if (!gameRunning && !isGameOver) resetCurrentGame(false);
       }, 80);
-      showToast(isLandscapeMode ? (currentMode === 'SNAKE' ? '📱 가로모드 · 화면 4분할 터치 활성화!' : '📱 가로모드 · 조이스틱 활성화!') : '📱 세로모드 전환');
       showToast(isLandscapeMode ? (currentMode === 'SNAKE' ? '📱 가로모드 · 머리 기준 터치 이동!' : '📱 가로모드 · 조이스틱 활성화!') : '📱 세로모드 전환');
     }
 
