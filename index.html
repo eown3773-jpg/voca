@@ -739,6 +739,8 @@
     let snakeVoidCells = new Set(); // 팔각/십자/모래시계 바깥 빈 공간 ("x,y")
     let lastTickTime = 0;
     let stepIntervalMs = 225;
+    // 지렁이 머리 기준 터치/드래그 조향 상태
+    const snakePointer = { active: false, pointerId: null, x: 0, y: 0, guideAlpha: 0 };
 
     // === SHOOTER 상태 ===
     const shooter = {
@@ -772,7 +774,7 @@
         title: 'SNAKE VOCA',
         colorClass: 'text-emerald-300',
         desc: '영단어의 <strong class="text-amber-300">정답 뜻 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵 모양이 매 라운드 변형</strong>됩니다!<br><span class="text-rose-300 font-bold">매 스테이지 5번째: 보스 단어전 (연속 정답으로 격파!)</span>',
-        controls: 'PC: 방향키/WASD  |  세로: 하단 ▲▼◀▶  |  가로: 화면 4분할(왼손 ▲◀ · 오른손 ▶▼)',
+        controls: 'PC: 방향키/WASD  |  모바일(세로·가로): 지렁이 머리 기준 가고 싶은 방향 터치 · 드래그',
         ready: '🐍 리셋 완료! 단어와 먹이를 확인하세요',
         statLabel: '🐍길이'
       },
@@ -1207,6 +1209,9 @@
       snakeMapIdx = 0;
       snakeMapWalls = new Set();
       snakeVoidCells = new Set();
+      snakePointer.active = false;
+      snakePointer.pointerId = null;
+      snakePointer.guideAlpha = 0;
 
       // SHOOTER 초기화
       shooter.px = viewW / 2;
@@ -1476,6 +1481,8 @@
     function triggerGameOver(reasonText, wrongOption) {
       gameRunning = false;
       isGameOver = true;
+      snakePointer.active = false;
+      snakePointer.pointerId = null;
       playSfx('die');
       triggerShake();
       triggerHitFlash('rgba(244,63,94,0.42)');
@@ -1738,6 +1745,13 @@
 
     function stepSnake() {
       prevSnake = snake.map(s => ({ x: s.x, y: s.y }));
+      // 손가락을 누르고 있는 동안 매 틱마다 지렁이 머리 기준으로 터치 지점을 향해 자동 추적 조향
+      if (dirQueue.length === 0 && snakePointer.active) {
+        const steered = computeHeadRelativeDir(snakePointer.x, snakePointer.y, true, true);
+        if (steered && !(steered.x === dir.x && steered.y === dir.y) && !(steered.x === -dir.x && steered.y === -dir.y)) {
+          dirQueue.push({ x: steered.x, y: steered.y });
+        }
+      }
       if (dirQueue.length > 0) dir = dirQueue.shift();
 
       const head = snake[0];
@@ -2845,6 +2859,34 @@
           ctx.strokeRect(sx + pad, sy + pad, sz, sz);
         }
       }
+
+      // 지렁이 머리 기준 터치 방향 가이드 라인
+      if (snakePointer.active) {
+        snakePointer.guideAlpha = 1;
+      } else if (snakePointer.guideAlpha > 0) {
+        snakePointer.guideAlpha = Math.max(0, snakePointer.guideAlpha - 0.08);
+      }
+      if (snakePointer.guideAlpha > 0.02 && snake.length > 0) {
+        const headPos = getSnakeHeadScreenPos();
+        ctx.save();
+        ctx.globalAlpha = snakePointer.guideAlpha * 0.65;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(headPos.x, headPos.y);
+        ctx.lineTo(snakePointer.x, snakePointer.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.28)';
+        ctx.beginPath();
+        ctx.arc(snakePointer.x, snakePointer.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
       drawBossHpBar();
     }
 
@@ -3385,27 +3427,106 @@
     });
 
     let touchStartX = 0, touchStartY = 0, lastTouchTime = 0, shooterDragStartX = 250;
-    let snakeTurnedOnStart = false;
 
-    function handleSnakeInstantTap(tapX, tapY) {
-      if (snake.length === 0) return;
-      const head = snake[0];
-      const headPx = offsetX + (head.x + 0.5) * cellSize;
-      const headPy = offsetY + (head.y + 0.5) * cellSize;
-      const lastDir = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
-      if (lastDir.x !== 0) {
-        const dy = tapY < headPy ? -1 : 1;
-        setDirection(0, dy);
-        floatTexts.push({ x: tapX, y: tapY - 6, text: dy < 0 ? '▲' : '▼', color: '#6ee7b7', life: 14 });
-      } else {
-        const dx = tapX < headPx ? -1 : 1;
-        setDirection(dx, 0);
-        floatTexts.push({ x: tapX, y: tapY - 6, text: dx < 0 ? '◀' : '▶', color: '#6ee7b7', life: 14 });
-      }
+    // 현재 렌더링 중인 지렁이 머리의 화면 좌표 계산
+    function getSnakeHeadScreenPos() {
+      if (snake.length === 0) return { x: viewW / 2, y: viewH / 2 };
+      const seg = snake[0];
+      const prev = prevSnake[0] || seg;
+      const t = gameRunning && !isPaused && !isGameOver
+        ? Math.max(0, Math.min(1, (performance.now() - lastTickTime) / stepIntervalMs))
+        : 1;
+      const gx = prev.x + (seg.x - prev.x) * t;
+      const gy = prev.y + (seg.y - prev.y) * t;
+      return {
+        x: offsetX + (gx + 0.5) * cellSize,
+        y: offsetY + (gy + 0.5) * cellSize
+      };
     }
+
+    // 터치 좌표를 지렁이 머리 기준 상·하·좌·우 방향으로 변환
+    function computeHeadRelativeDir(tapX, tapY, useExactCell = false, allowOppositeFallback = true) {
+      if (snake.length === 0) return null;
+      const headPos = useExactCell
+        ? { x: offsetX + (snake[0].x + 0.5) * cellSize, y: offsetY + (snake[0].y + 0.5) * cellSize }
+        : getSnakeHeadScreenPos();
+      const dx = tapX - headPos.x;
+      const dy = tapY - headPos.y;
+      if (Math.hypot(dx, dy) < Math.max(10, cellSize * 0.35)) return null;
+
+      const refDir = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+      let nx = 0, ny = 0;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        nx = dx > 0 ? 1 : -1;
+      } else {
+        ny = dy > 0 ? 1 : -1;
+      }
+
+      // 터치한 위치가 머리 정반대(180도) 방향이면, 터치 쪽 수직 방향으로 먼저 꺾어 자연스럽게 U턴 시작
+      if (nx === -refDir.x && ny === -refDir.y) {
+        if (!allowOppositeFallback) return null;
+        if (refDir.x !== 0) {
+          nx = 0;
+          ny = dy < 0 ? -1 : 1;
+        } else {
+          ny = 0;
+          nx = dx < 0 ? -1 : 1;
+        }
+      }
+      return { x: nx, y: ny };
+    }
+
+    function steerSnakeToClientPoint(clientX, clientY, showFeedback = true) {
+      const rect = canvas.getBoundingClientRect();
+      const tapX = (clientX - rect.left) * (viewW / rect.width);
+      const tapY = (clientY - rect.top) * (viewH / rect.height);
+      snakePointer.x = tapX;
+      snakePointer.y = tapY;
+      snakePointer.guideAlpha = 1;
+
+      const nextDir = computeHeadRelativeDir(tapX, tapY, false, true);
+      if (!nextDir) return;
+      if (showFeedback) {
+        tapRipples.push({ x: tapX, y: tapY, r: 4, life: 14 });
+        const arrow = nextDir.x > 0 ? '▶' : nextDir.x < 0 ? '◀' : nextDir.y < 0 ? '▲' : '▼';
+        floatTexts.push({ x: tapX, y: tapY - 8, text: arrow, color: '#6ee7b7', life: 14 });
+      }
+      setDirection(nextDir.x, nextDir.y);
+    }
+
+    // 지렁이 모드 전용: 화면 어디든 터치·드래그하면 머리 기준으로 즉시 방향 전환
+    canvas.addEventListener('pointerdown', (e) => {
+      if (currentMode !== 'SNAKE' || !gameRunning || isPaused || isGameOver) return;
+      e.preventDefault();
+      snakePointer.active = true;
+      snakePointer.pointerId = e.pointerId;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      steerSnakeToClientPoint(e.clientX, e.clientY, true);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (currentMode !== 'SNAKE' || !snakePointer.active || e.pointerId !== snakePointer.pointerId) return;
+      if (!gameRunning || isPaused || isGameOver) return;
+      const rect = canvas.getBoundingClientRect();
+      snakePointer.x = (e.clientX - rect.left) * (viewW / rect.width);
+      snakePointer.y = (e.clientY - rect.top) * (viewH / rect.height);
+      if (dirQueue.length === 0) {
+        const nextDir = computeHeadRelativeDir(snakePointer.x, snakePointer.y, false, true);
+        if (nextDir) setDirection(nextDir.x, nextDir.y);
+      }
+    });
+
+    const releaseSnakePointer = (e) => {
+      if (e.pointerId !== snakePointer.pointerId) return;
+      snakePointer.active = false;
+      snakePointer.pointerId = null;
+    };
+    canvas.addEventListener('pointerup', releaseSnakePointer);
+    canvas.addEventListener('pointercancel', releaseSnakePointer);
 
     function handleCanvasTap(clientX, clientY) {
       if (!gameRunning || isPaused || isGameOver) return;
+      if (currentMode === 'SNAKE') return;
       const rect = canvas.getBoundingClientRect();
       const tapX = (clientX - rect.left) * (viewW / rect.width);
       const tapY = (clientY - rect.top) * (viewH / rect.height);
@@ -3415,9 +3536,7 @@
 
       tapRipples.push({ x: tapX, y: tapY, r: 4, life: 14 });
 
-      if (currentMode === 'SNAKE') {
-        handleSnakeInstantTap(tapX, tapY);
-      } else if (currentMode === 'SHOOTER') {
+      if (currentMode === 'SHOOTER') {
         // 슈팅 세로모드: 화면 탭은 기체 이동 전용 (발사는 🔥발사 버튼으로만)
         const minX = 24 + shooter.canyonInset;
         const maxX = viewW - 24 - shooter.canyonInset;
@@ -3448,20 +3567,11 @@
     }
 
     canvas.addEventListener('touchstart', (e) => {
+      if (currentMode === 'SNAKE') return;
       if (e.touches.length > 0) {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         shooterDragStartX = shooter.px;
-        snakeTurnedOnStart = false;
-        // 지렁이 모드: 손을 떼기 전, 화면에 닿는 순간 즉시 방향 전환!
-        if (currentMode === 'SNAKE' && gameRunning && !isPaused && !isGameOver) {
-          const rect = canvas.getBoundingClientRect();
-          const tapX = (touchStartX - rect.left) * (viewW / rect.width);
-          const tapY = (touchStartY - rect.top) * (viewH / rect.height);
-          tapRipples.push({ x: tapX, y: tapY, r: 4, life: 14 });
-          handleSnakeInstantTap(tapX, tapY);
-          snakeTurnedOnStart = true;
-        }
       }
     }, { passive: true });
 
@@ -3478,25 +3588,15 @@
     }, { passive: true });
 
     canvas.addEventListener('touchend', (e) => {
+      if (currentMode === 'SNAKE') return;
       if (e.changedTouches.length === 0) return;
       lastTouchTime = performance.now();
       const endX = e.changedTouches[0].clientX;
       const endY = e.changedTouches[0].clientY;
       const dx = endX - touchStartX;
       const dy = endY - touchStartY;
-      if (currentMode === 'SNAKE' && snakeTurnedOnStart) {
-        // 이미 touchstart에서 즉시 꺾었으므로 짧은 탭 중복 방지, 긴 스와이프만 추가 반응
-        if (Math.hypot(dx, dy) >= 38) {
-          if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
-          else setDirection(0, dy > 0 ? 1 : -1);
-        }
-        return;
-      }
       if (Math.hypot(dx, dy) < 18) { handleCanvasTap(endX, endY); return; }
-      if (currentMode === 'SNAKE') {
-        if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
-        else setDirection(0, dy > 0 ? 1 : -1);
-      } else if (currentMode === 'MARIO') {
+      if (currentMode === 'MARIO') {
         if (dy < -24) mario.jumpBuffer = 8;
         else if (dy > 28 && mario.onGround && mario.py < mario.groundY - 4) {
           mario.dropThroughTimer = 14;
@@ -3507,6 +3607,7 @@
     }, { passive: true });
 
     canvas.addEventListener('click', (e) => {
+      if (currentMode === 'SNAKE') return;
       if (performance.now() - lastTouchTime < 400) return;
       handleCanvasTap(e.clientX, e.clientY);
     });
@@ -3696,6 +3797,7 @@
         if (!gameRunning && !isGameOver) resetCurrentGame(false);
       }, 80);
       showToast(isLandscapeMode ? (currentMode === 'SNAKE' ? '📱 가로모드 · 화면 4분할 터치 활성화!' : '📱 가로모드 · 조이스틱 활성화!') : '📱 세로모드 전환');
+      showToast(isLandscapeMode ? (currentMode === 'SNAKE' ? '📱 가로모드 · 머리 기준 터치 이동!' : '📱 가로모드 · 조이스틱 활성화!') : '📱 세로모드 전환');
     }
 
     function toggleJoystick() {
@@ -3715,29 +3817,28 @@
       const toggleBtn = document.getElementById('btn-joy-toggle');
       const snakeZones = document.getElementById('snake-landscape-zones');
 
-      const showSnakeZones = isLandscapeMode && currentMode === 'SNAKE' && joystickVisible;
       const showJoy = isLandscapeMode && joystickVisible && currentMode !== 'SNAKE';
       const showPortraitShooterFire = !isLandscapeMode && currentMode === 'SHOOTER';
       const showAction = (showJoy && currentMode !== 'SNAKE') || showPortraitShooterFire;
 
+      // 지렁이 모드는 세로·가로 모두 전체 화면 머리 기준 터치를 사용하므로 별도 패드/4분할 숨김
       const snakeDpad = document.getElementById('snake-dpad');
       if (snakeDpad) {
         const prevHidden = snakeDpad.classList.contains('hidden');
-        const nextHidden = !(currentMode === 'SNAKE' && !isLandscapeMode);
-        snakeDpad.classList.toggle('hidden', nextHidden);
-        if (prevHidden !== nextHidden) {
+        snakeDpad.classList.add('hidden');
+        if (!prevHidden) {
           requestAnimationFrame(() => resizeCanvas());
         }
       }
 
-      if (snakeZones) snakeZones.classList.toggle('hidden', !showSnakeZones);
+      if (snakeZones) snakeZones.classList.add('hidden');
       if (wrap) wrap.classList.toggle('hidden', !showJoy && !showAction);
       if (joyZone) joyZone.classList.toggle('hidden', !showJoy);
       if (joyBase) joyBase.classList.toggle('hidden', !showJoy);
 
       if (toggleBtn) {
-        toggleBtn.classList.toggle('hidden', !isLandscapeMode);
-        if (isLandscapeMode) {
+        toggleBtn.classList.toggle('hidden', !isLandscapeMode || currentMode === 'SNAKE');
+        if (isLandscapeMode && currentMode !== 'SNAKE') {
           toggleBtn.className = joystickVisible
             ? 'px-1.5 py-1 bg-sky-500/25 border border-sky-400 text-sky-200 rounded-sm text-[10px] font-bold'
             : 'px-1.5 py-1 bg-slate-800 border border-slate-600 text-slate-500 rounded-sm text-[10px] font-bold';
