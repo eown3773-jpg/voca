@@ -199,6 +199,53 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
+    /* 지렁이 모바일 즉각 탭 방향패드 */
+    .snake-dpad-btn {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #475569;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 3px 0 #020617;
+      border-radius: 10px;
+      color: #6ee7b7;
+      font-size: 1.15rem;
+      font-weight: 700;
+      touch-action: none;
+      user-select: none;
+      transition: transform 0.04s ease, background-color 0.05s ease, border-color 0.05s ease;
+    }
+    .snake-dpad-btn.pressed,
+    .snake-dpad-btn:active {
+      transform: translateY(2px) scale(0.96);
+      background: #10b981;
+      border-color: #a7f3d0;
+      color: #020617;
+      box-shadow: 0 1px 0 #020617, 0 0 12px rgba(52, 211, 153, 0.55);
+    }
+    body.is-landscape #snake-dpad {
+      display: none !important;
+    }
+
+    /* 가로모드 지렁이 전용: 화면 4분할 투명 터치존 (왼손: 위/왼, 오른손: 오른/아래) */
+    .snake-zone-cell {
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      transition: background-color 0.08s ease;
+      background: transparent;
+    }
+    .snake-zone-cell .zone-hint {
+      opacity: 0.24;
+      transition: opacity 0.08s ease, transform 0.08s ease;
+    }
+    .snake-zone-cell.pressed {
+      background: rgba(52, 211, 153, 0.16);
+    }
+    .snake-zone-cell.pressed .zone-hint {
+      opacity: 0.95;
+      transform: scale(1.18);
+      color: #6ee7b7;
+      text-shadow: 0 0 12px rgba(52, 211, 153, 0.85);
+    }
   </style>
 </head>
 <body class="flex flex-col justify-between overflow-hidden bg-[#070a12]">
@@ -293,6 +340,22 @@
         </button>
       </div>
 
+      <!-- SNAKE LANDSCAPE 4-ZONE SPLIT SCREEN CONTROLS (왼손: 위/왼 · 오른손: 오른/아래) -->
+      <div id="snake-landscape-zones" class="hidden absolute inset-0 z-10 grid grid-cols-2 grid-rows-2">
+        <div data-snake-zone="up" class="snake-zone-cell flex items-start justify-start p-3 sm:p-4 border-r border-b border-white/[0.06]">
+          <span class="zone-hint flex items-center gap-1 text-slate-200 font-bold text-sm sm:text-base pointer-events-none">▲ <span class="text-[10px]">위</span></span>
+        </div>
+        <div data-snake-zone="right" class="snake-zone-cell flex items-start justify-end p-3 sm:p-4 border-b border-white/[0.06]">
+          <span class="zone-hint flex items-center gap-1 text-slate-200 font-bold text-sm sm:text-base pointer-events-none"><span class="text-[10px]">오른</span> ▶</span>
+        </div>
+        <div data-snake-zone="left" class="snake-zone-cell flex items-end justify-start p-3 sm:p-4 border-r border-white/[0.06]">
+          <span class="zone-hint flex items-center gap-1 text-slate-200 font-bold text-sm sm:text-base pointer-events-none">◀ <span class="text-[10px]">왼</span></span>
+        </div>
+        <div data-snake-zone="down" class="snake-zone-cell flex items-end justify-end p-3 sm:p-4">
+          <span class="zone-hint flex items-center gap-1 text-slate-200 font-bold text-sm sm:text-base pointer-events-none"><span class="text-[10px]">아래</span> ▼</span>
+        </div>
+      </div>
+
       <!-- START OVERLAY -->
       <div id="start-overlay" class="absolute inset-0 bg-slate-950/82 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center gap-3 z-30">
         <div id="start-title" class="text-emerald-300 font-pixel-en text-sm sm:text-base tracking-wider">SNAKE VOCA</div>
@@ -319,6 +382,18 @@
           <span id="flash-word" class="text-[11px] font-bold text-emerald-300 shrink-0">✓ 정답!</span>
           <span id="flash-core" class="text-[10px] text-slate-100 truncate">핵심 뜻</span>
         </div>
+      </div>
+    </div>
+
+    <!-- SNAKE MOBILE TAP D-PAD (세로모드 지렁이 전용: 누르면 즉시 방향 전환) -->
+    <div id="snake-dpad" class="mt-1.5 shrink-0 select-none">
+      <div class="grid grid-cols-3 gap-1.5 max-w-[290px] mx-auto">
+        <div></div>
+        <button type="button" data-snake-dir="up" aria-label="위로 이동" class="snake-dpad-btn h-11 flex items-center justify-center">▲</button>
+        <div></div>
+        <button type="button" data-snake-dir="left" aria-label="왼쪽으로 이동" class="snake-dpad-btn h-11 flex items-center justify-center">◀</button>
+        <button type="button" data-snake-dir="down" aria-label="아래로 이동" class="snake-dpad-btn h-11 flex items-center justify-center">▼</button>
+        <button type="button" data-snake-dir="right" aria-label="오른쪽으로 이동" class="snake-dpad-btn h-11 flex items-center justify-center">▶</button>
       </div>
     </div>
   </main>
@@ -647,10 +722,10 @@
     };
 
     // === SNAKE 상태 ===
-    let baseCols = 11, baseRows = 10;
-    let cols = 11, rows = 10;
-    let renderCols = 11, renderRows = 10;
-    let cellSize = 28, offsetX = 0, offsetY = 0;
+    let baseCols = 15, baseRows = 15;
+    let cols = 15, rows = 15;
+    let renderCols = 15, renderRows = 15;
+    let cellSize = 22, offsetX = 0, offsetY = 0;
     let borderPulse = 0;
     let snake = [];
     let prevSnake = [];
@@ -663,11 +738,11 @@
     let snakeMapWalls = new Set(); // 외곽 깎인 칸/구조물 벽 ("x,y")
     let snakeVoidCells = new Set(); // 팔각/십자/모래시계 바깥 빈 공간 ("x,y")
     let lastTickTime = 0;
-    let stepIntervalMs = 190;
+    let stepIntervalMs = 225;
 
     // === SHOOTER 상태 ===
     const shooter = {
-      px: 250, py: 320, vx: 0, bank: 0, recoil: 0, muzzleFlash: 0,
+      px: 250, py: 320, vx: 0, targetX: null, bank: 0, recoil: 0, muzzleFlash: 0,
       fireCd: 0, powerLevel: 1, shield: 1, invuln: 0, warpBoost: 0,
       bullets: [], enemyBullets: [], enemies: [], stars: [],
       sectorIdx: 0, formationIdx: 0, canyonInset: 0, shields: [],
@@ -697,7 +772,7 @@
         title: 'SNAKE VOCA',
         colorClass: 'text-emerald-300',
         desc: '영단어의 <strong class="text-amber-300">정답 뜻 먹이(①②③④)</strong>를 먹으면 지렁이가 커지고 <strong class="text-fuchsia-300">맵 모양이 매 라운드 변형</strong>됩니다!<br><span class="text-rose-300 font-bold">매 스테이지 5번째: 보스 단어전 (연속 정답으로 격파!)</span>',
-        controls: 'PC: 방향키/WASD  |  세로: 탭·스와이프  |  가로: 가상 조이스틱',
+        controls: 'PC: 방향키/WASD  |  세로: 하단 ▲▼◀▶  |  가로: 화면 4분할(왼손 ▲◀ · 오른손 ▶▼)',
         ready: '🐍 리셋 완료! 단어와 먹이를 확인하세요',
         statLabel: '🐍길이'
       },
@@ -705,7 +780,7 @@
         title: 'SPACE VOCA',
         colorClass: 'text-sky-300',
         desc: '매 웨이브마다 <strong class="text-cyan-300">우주 섹터 & UFO 편대</strong>가 바뀝니다! 정답 기체를 격추하고 탄막을 피하세요.<br><span class="text-rose-300 font-bold">5번째 라운드: 거대 보스 모선 출격!</span> 단어 뜻을 여러 번 맞혀 격파!',
-        controls: 'PC: ←/→ 이동 · Space 발사  |  세로: 드래그·탭  |  가로: 조이스틱 + 🔥발사',
+        controls: 'PC: ←/→ 이동 · Space 발사  |  세로: 화면 드래그·탭 이동 + 🔥발사  |  가로: 조이스틱 + 🔥발사',
         ready: '🚀 출격 대기! 정답 UFO를 조준하세요',
         statLabel: '🔫화력'
       },
@@ -1008,11 +1083,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (viewW >= viewH * 1.15) {
-        baseCols = 12;
-        baseRows = 9;
+        baseCols = 18;
+        baseRows = 13;
       } else {
-        baseCols = 10;
-        baseRows = 10;
+        baseCols = 15;
+        baseRows = 15;
       }
       if (!gameRunning && snake.length === 0) {
         cols = baseCols;
@@ -1033,6 +1108,28 @@
     }
 
     // === 모드 & 챕터 전환 ===
+    function selectChapter(ch) {
+      currentChapter = ch;
+      CHAPTER_IDS.forEach(id => {
+        const btn = document.getElementById(`ch-btn-${id}`);
+        if (!btn) return;
+        if (id === ch) {
+          btn.className = 'px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-emerald-400 text-slate-950 border border-emerald-200';
+        } else {
+          btn.className = 'px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700';
+        }
+      });
+      recentIds = [];
+      retryQueue = [];
+      if (snake.length > 0 || gameRunning) {
+        resetCurrentGame(false);
+        document.getElementById('ready-banner').classList.add('hidden');
+        document.getElementById('gameover-modal').classList.add('hidden');
+        document.getElementById('start-overlay').classList.remove('hidden');
+      }
+      updateHUD();
+    }
+
     function selectMode(mode) {
       currentMode = mode;
       ['SNAKE', 'SHOOTER', 'MARIO'].forEach(m => {
@@ -1059,28 +1156,10 @@
       document.getElementById('ready-text').textContent = meta.ready;
       document.getElementById('hud-stat-label').textContent = meta.statLabel;
 
+      updateJoystickUIForMode();
       resetCurrentGame(false);
       document.getElementById('ready-banner').classList.add('hidden');
       document.getElementById('gameover-modal').classList.add('hidden');
-      document.getElementById('start-overlay').classList.remove('hidden');
-      updateJoystickUIForMode();
-      updateHUD();
-    }
-
-    function selectChapter(ch) {
-      currentChapter = ch;
-      recentIds = [];
-      for (const id of CHAPTER_IDS) {
-        const btn = document.getElementById(`ch-btn-${id}`);
-        if (!btn) continue;
-        if (id === ch) {
-          btn.className = "px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-emerald-400 text-slate-950 border border-emerald-200";
-        } else {
-          btn.className = "px-2 py-1 rounded-sm font-bold whitespace-nowrap bg-slate-900 text-slate-400 border border-slate-700";
-        }
-      }
-      resetCurrentGame(false);
-      document.getElementById('ready-banner').classList.add('hidden');
       document.getElementById('start-overlay').classList.remove('hidden');
       updateHUD();
     }
@@ -1123,7 +1202,7 @@
       dir = { x: 1, y: 0 };
       dirQueue = [];
       growPending = 0;
-      stepIntervalMs = 190;
+      stepIntervalMs = 225;
       obstacles = [];
       snakeMapIdx = 0;
       snakeMapWalls = new Set();
@@ -1133,6 +1212,7 @@
       shooter.px = viewW / 2;
       shooter.py = viewH - 34;
       shooter.vx = 0;
+      shooter.targetX = null;
       shooter.bank = 0;
       shooter.recoil = 0;
       shooter.muzzleFlash = 0;
@@ -1342,21 +1422,21 @@
         stageProgress++;
         playSfx(streak % 5 === 0 ? 'combo' : 'eat');
       }
-
+      const snakeGrowAmt = streak <= 4 ? 1 : 2;
       const tag = clearedStage
         ? `👑 BOSS 격파! STAGE ${stage}!`
         : currentMode === 'SNAKE'
-        ? `+2 🔥${streak}`
+        ? `+${snakeGrowAmt} 🔥${streak}`
         : currentMode === 'MARIO'
         ? `🏀 점프력 UP! 골대 덩크 →`
         : `💥 NICE! 🔥${streak}`;
       floatTexts.push({ x: px, y: py - 12, text: tag, color: '#fde68a', life: 40 });
 
       if (currentMode === 'SNAKE') {
-        growPending += 2;
+        growPending += snakeGrowAmt;
         snakeFlashFrames = 6;
-        stepIntervalMs = Math.max(92, 190 - stage * 8 - streak * 2.4);
-        expandArena();
+        stepIntervalMs = Math.max(105, 225 - stage * 7 - streak * 2.2);
+        if (streak % 2 === 0) expandArena();
         // 매 라운드 새로운 아레나 모양으로 변형!
         snakeMapIdx = (snakeMapIdx + 1 + Math.floor(Math.random() * 2)) % SNAKE_MAPS.length;
         activeTheme = THEMES[(stage + snakeMapIdx) % THEMES.length];
@@ -1763,14 +1843,33 @@
 
     function updateShooter(now) {
       let move = 0;
-      if (keys.left) move -= 1;
-      if (keys.right) move += 1;
-      if (joyState.active && Math.abs(joyState.dx) > 0.15) move = joyState.dx;
+      if (keys.left) { move -= 1; shooter.targetX = null; }
+      if (keys.right) { move += 1; shooter.targetX = null; }
+      if (joyState.active && Math.abs(joyState.dx) > 0.15) {
+        move = joyState.dx;
+        shooter.targetX = null;
+      }
 
       const minX = 24 + shooter.canyonInset;
       const maxX = viewW - 24 - shooter.canyonInset;
-      shooter.vx = move * 5.6;
-      shooter.px = Math.max(minX, Math.min(maxX, shooter.px + shooter.vx));
+      if (move !== 0) {
+        shooter.vx = move * 5.6;
+        shooter.px = Math.max(minX, Math.min(maxX, shooter.px + shooter.vx));
+      } else if (shooter.targetX !== null) {
+        const clampedTarget = Math.max(minX, Math.min(maxX, shooter.targetX));
+        const diff = clampedTarget - shooter.px;
+        if (Math.abs(diff) <= 3.5) {
+          shooter.px = clampedTarget;
+          shooter.vx = 0;
+          shooter.targetX = null;
+        } else {
+          shooter.vx = Math.sign(diff) * Math.min(7.2, Math.abs(diff) * 0.34);
+          shooter.px = Math.max(minX, Math.min(maxX, shooter.px + shooter.vx));
+          move = Math.max(-1, Math.min(1, shooter.vx / 5.6));
+        }
+      } else {
+        shooter.vx = 0;
+      }
       shooter.bank += (move * 0.28 - shooter.bank) * 0.2;
       if (shooter.recoil > 0) shooter.recoil *= 0.72;
       if (shooter.muzzleFlash > 0) shooter.muzzleFlash--;
@@ -2884,6 +2983,18 @@
         ctx.beginPath(); ctx.arc(eb.x, eb.y, 2, 0, Math.PI * 2); ctx.fill();
       }
 
+      // 수직 조준 가이드선 (조준된 UFO가 있으면 밝은 노란색으로 강조)
+      const lockedEnemy = shooter.enemies.find(e => Math.abs(shooter.px - e.x) < 22);
+      ctx.save();
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = lockedEnemy ? 'rgba(253,224,71,0.55)' : 'rgba(56,189,248,0.22)';
+      ctx.lineWidth = lockedEnemy ? 1.6 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(shooter.px, shooter.py - 18);
+      ctx.lineTo(shooter.px, lockedEnemy ? lockedEnemy.y + 12 : 34);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save();
       ctx.translate(shooter.px, shooter.py + shooter.recoil);
       ctx.rotate(shooter.bank);
@@ -3199,21 +3310,25 @@
         stageBannerTimer--;
         ctx.save();
         ctx.globalAlpha = Math.min(1, stageBannerTimer / 18);
-        const bw = Math.min(viewW - 24, 290);
-        drawRoundRect((viewW - bw) / 2, viewH * 0.36, bw, 34, 6);
-        ctx.fillStyle = 'rgba(15,23,42,0.92)';
+        const bw = Math.min(viewW - 24, 280);
+        const bx = (viewW - bw) / 2;
+        const by = viewH * 0.42;
+        drawRoundRect(bx, by, bw, 32, 6);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
         ctx.fill();
-        ctx.strokeStyle = '#facc15';
+        ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 12px Galmuri11, monospace';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(stageBannerText, viewW / 2, viewH * 0.36 + 17);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stageBannerText, viewW / 2, by + 16);
         ctx.restore();
       }
     }
 
+    // === 메인 게임 루프 ===
     function gameLoop(now) {
       if (gameRunning && !isPaused && !isGameOver) {
         if (currentMode === 'SNAKE') {
@@ -3269,27 +3384,44 @@
       else if (e.key === ' ') keys.fire = false;
     });
 
-    let touchStartX = 0, touchStartY = 0, lastTouchTime = 0;
+    let touchStartX = 0, touchStartY = 0, lastTouchTime = 0, shooterDragStartX = 250;
+    let snakeTurnedOnStart = false;
+
+    function handleSnakeInstantTap(tapX, tapY) {
+      if (snake.length === 0) return;
+      const head = snake[0];
+      const headPx = offsetX + (head.x + 0.5) * cellSize;
+      const headPy = offsetY + (head.y + 0.5) * cellSize;
+      const lastDir = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+      if (lastDir.x !== 0) {
+        const dy = tapY < headPy ? -1 : 1;
+        setDirection(0, dy);
+        floatTexts.push({ x: tapX, y: tapY - 6, text: dy < 0 ? '▲' : '▼', color: '#6ee7b7', life: 14 });
+      } else {
+        const dx = tapX < headPx ? -1 : 1;
+        setDirection(dx, 0);
+        floatTexts.push({ x: tapX, y: tapY - 6, text: dx < 0 ? '◀' : '▶', color: '#6ee7b7', life: 14 });
+      }
+    }
 
     function handleCanvasTap(clientX, clientY) {
       if (!gameRunning || isPaused || isGameOver) return;
       const rect = canvas.getBoundingClientRect();
       const tapX = (clientX - rect.left) * (viewW / rect.width);
       const tapY = (clientY - rect.top) * (viewH / rect.height);
+
+      // 슈팅 가로모드: 조이스틱 + 발사 버튼 전용 (화면 탭 오발 방지)
+      if (currentMode === 'SHOOTER' && isLandscapeMode) return;
+
       tapRipples.push({ x: tapX, y: tapY, r: 4, life: 14 });
 
-      if (currentMode === 'SNAKE' && snake.length > 0) {
-        const head = snake[0];
-        const headPx = offsetX + (head.x + 0.5) * cellSize;
-        const headPy = offsetY + (head.y + 0.5) * cellSize;
-        const lastDir = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
-        if (lastDir.x !== 0) setDirection(0, tapY < headPy ? -1 : 1);
-        else setDirection(tapX < headPx ? -1 : 1, 0);
+      if (currentMode === 'SNAKE') {
+        handleSnakeInstantTap(tapX, tapY);
       } else if (currentMode === 'SHOOTER') {
+        // 슈팅 세로모드: 화면 탭은 기체 이동 전용 (발사는 🔥발사 버튼으로만)
         const minX = 24 + shooter.canyonInset;
         const maxX = viewW - 24 - shooter.canyonInset;
-        shooter.px = Math.max(minX, Math.min(maxX, tapX));
-        fireShooterLaser();
+        shooter.targetX = Math.max(minX, Math.min(maxX, tapX));
       } else if (currentMode === 'MARIO') {
         if (!mario.onGround && !mario.onLadder && mario.airJumpsLeft > 0) {
           mario.jumpBuffer = 8;
@@ -3319,17 +3451,29 @@
       if (e.touches.length > 0) {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        shooterDragStartX = shooter.px;
+        snakeTurnedOnStart = false;
+        // 지렁이 모드: 손을 떼기 전, 화면에 닿는 순간 즉시 방향 전환!
+        if (currentMode === 'SNAKE' && gameRunning && !isPaused && !isGameOver) {
+          const rect = canvas.getBoundingClientRect();
+          const tapX = (touchStartX - rect.left) * (viewW / rect.width);
+          const tapY = (touchStartY - rect.top) * (viewH / rect.height);
+          tapRipples.push({ x: tapX, y: tapY, r: 4, life: 14 });
+          handleSnakeInstantTap(tapX, tapY);
+          snakeTurnedOnStart = true;
+        }
       }
     }, { passive: true });
 
     canvas.addEventListener('touchmove', (e) => {
-      if (currentMode === 'SHOOTER' && gameRunning && !isPaused && !isGameOver && e.touches.length > 0) {
+      // 슈팅 세로모드: 좌우 드래그 시 기체 이동만 수행 (오발 방지)
+      if (currentMode === 'SHOOTER' && !isLandscapeMode && gameRunning && !isPaused && !isGameOver && e.touches.length > 0) {
         const rect = canvas.getBoundingClientRect();
-        const tx = (e.touches[0].clientX - rect.left) * (viewW / rect.width);
+        const deltaX = (e.touches[0].clientX - touchStartX) * (viewW / rect.width);
         const minX = 24 + shooter.canyonInset;
         const maxX = viewW - 24 - shooter.canyonInset;
-        shooter.px = Math.max(minX, Math.min(maxX, tx));
-        fireShooterLaser();
+        shooter.px = Math.max(minX, Math.min(maxX, shooterDragStartX + deltaX));
+        shooter.targetX = null;
       }
     }, { passive: true });
 
@@ -3340,6 +3484,14 @@
       const endY = e.changedTouches[0].clientY;
       const dx = endX - touchStartX;
       const dy = endY - touchStartY;
+      if (currentMode === 'SNAKE' && snakeTurnedOnStart) {
+        // 이미 touchstart에서 즉시 꺾었으므로 짧은 탭 중복 방지, 긴 스와이프만 추가 반응
+        if (Math.hypot(dx, dy) >= 38) {
+          if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
+          else setDirection(0, dy > 0 ? 1 : -1);
+        }
+        return;
+      }
       if (Math.hypot(dx, dy) < 18) { handleCanvasTap(endX, endY); return; }
       if (currentMode === 'SNAKE') {
         if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
@@ -3358,6 +3510,34 @@
       if (performance.now() - lastTouchTime < 400) return;
       handleCanvasTap(e.clientX, e.clientY);
     });
+
+    function initSnakeDpad() {
+      const dirMap = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      document.querySelectorAll('[data-snake-dir], [data-snake-zone]').forEach((btn) => {
+        const key = btn.getAttribute('data-snake-dir') || btn.getAttribute('data-snake-zone');
+        const vec = dirMap[key];
+        if (!vec) return;
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.add('pressed');
+          if (!gameRunning && !isGameOver && document.getElementById('start-overlay').classList.contains('hidden')) {
+            startGame();
+          }
+          setDirection(vec[0], vec[1]);
+          if (btn.hasAttribute('data-snake-zone')) {
+            const rect = canvas.getBoundingClientRect();
+            const rx = (e.clientX - rect.left) * (viewW / rect.width);
+            const ry = (e.clientY - rect.top) * (viewH / rect.height);
+            tapRipples.push({ x: rx, y: ry, r: 4, life: 14 });
+          }
+        });
+        const release = () => btn.classList.remove('pressed');
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('pointerleave', release);
+      });
+    }
 
     // === 브롤스타즈 스타일 가상 조이스틱 & 가로모드 전용 컨트롤러 ===
     function resetJoystickVisual() {
@@ -3426,7 +3606,7 @@
         joyState.dx = kx / joyState.maxR;
         joyState.dy = ky / joyState.maxR;
 
-        if (currentMode === 'SNAKE' && dist > 14) {
+        if (currentMode === 'SNAKE' && dist > 8) {
           let nd = null;
           if (Math.abs(rx) > Math.abs(ry)) nd = rx > 0 ? 'R' : 'L';
           else nd = ry > 0 ? 'D' : 'U';
@@ -3448,7 +3628,7 @@
       zone.addEventListener('pointercancel', endJoy);
 
       actionBtn.addEventListener('pointerdown', (e) => {
-        if (!isLandscapeMode || !joystickVisible) return;
+        if (actionBtn.classList.contains('hidden')) return;
         e.preventDefault();
         e.stopPropagation();
         actionBtn.setPointerCapture(e.pointerId);
@@ -3457,6 +3637,10 @@
         actionBtn.classList.add('pressed');
         if (currentMode === 'MARIO') mario.jumpBuffer = 8;
         else if (currentMode === 'SHOOTER') fireShooterLaser();
+      });
+
+      ['touchstart', 'touchmove', 'touchend', 'click'].forEach((evt) => {
+        actionBtn.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
       });
 
       const endAction = (e) => {
@@ -3511,25 +3695,46 @@
         resizeCanvas();
         if (!gameRunning && !isGameOver) resetCurrentGame(false);
       }, 80);
-      showToast(isLandscapeMode ? '📱 가로모드 · 조이스틱 활성화!' : '📱 세로모드 · 조이스틱 숨김');
+      showToast(isLandscapeMode ? (currentMode === 'SNAKE' ? '📱 가로모드 · 화면 4분할 터치 활성화!' : '📱 가로모드 · 조이스틱 활성화!') : '📱 세로모드 전환');
     }
 
     function toggleJoystick() {
       joystickVisible = !joystickVisible;
       if (!joystickVisible) resetJoystickVisual();
       updateJoystickUIForMode();
-      showToast(joystickVisible ? '🕹️ 조이스틱 ON' : '🕹️ 조이스틱 OFF');
+      showToast(joystickVisible ? '🕹️ 터치 컨트롤 ON' : '🕹️ 터치 컨트롤 OFF');
     }
 
     function updateJoystickUIForMode() {
       const wrap = document.getElementById('brawl-controls');
+      const joyZone = document.getElementById('brawl-joy-zone');
+      const joyBase = document.getElementById('brawl-joy-base');
       const actionBtn = document.getElementById('brawl-action-btn');
       const actionIcon = document.getElementById('brawl-action-icon');
       const actionLabel = document.getElementById('brawl-action-label');
       const toggleBtn = document.getElementById('btn-joy-toggle');
+      const snakeZones = document.getElementById('snake-landscape-zones');
 
-      const showJoy = isLandscapeMode && joystickVisible;
-      if (wrap) wrap.classList.toggle('hidden', !showJoy);
+      const showSnakeZones = isLandscapeMode && currentMode === 'SNAKE' && joystickVisible;
+      const showJoy = isLandscapeMode && joystickVisible && currentMode !== 'SNAKE';
+      const showPortraitShooterFire = !isLandscapeMode && currentMode === 'SHOOTER';
+      const showAction = (showJoy && currentMode !== 'SNAKE') || showPortraitShooterFire;
+
+      const snakeDpad = document.getElementById('snake-dpad');
+      if (snakeDpad) {
+        const prevHidden = snakeDpad.classList.contains('hidden');
+        const nextHidden = !(currentMode === 'SNAKE' && !isLandscapeMode);
+        snakeDpad.classList.toggle('hidden', nextHidden);
+        if (prevHidden !== nextHidden) {
+          requestAnimationFrame(() => resizeCanvas());
+        }
+      }
+
+      if (snakeZones) snakeZones.classList.toggle('hidden', !showSnakeZones);
+      if (wrap) wrap.classList.toggle('hidden', !showJoy && !showAction);
+      if (joyZone) joyZone.classList.toggle('hidden', !showJoy);
+      if (joyBase) joyBase.classList.toggle('hidden', !showJoy);
+
       if (toggleBtn) {
         toggleBtn.classList.toggle('hidden', !isLandscapeMode);
         if (isLandscapeMode) {
@@ -3540,11 +3745,14 @@
       }
       if (!actionBtn) return;
 
-      if (!showJoy || currentMode === 'SNAKE') {
+      if (!showAction) {
         actionBtn.classList.add('hidden');
       } else if (currentMode === 'SHOOTER') {
         actionBtn.classList.remove('hidden');
-        actionBtn.className = 'brawl-action-btn absolute right-5 bottom-5 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-rose-200 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-bold flex flex-col items-center justify-center pointer-events-auto opacity-85';
+        const sizePos = showPortraitShooterFire
+          ? 'right-3 bottom-3 w-14 h-14'
+          : 'right-5 bottom-5 w-16 h-16 sm:w-20 sm:h-20';
+        actionBtn.className = `brawl-action-btn absolute ${sizePos} rounded-full border-2 border-rose-200 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-bold flex flex-col items-center justify-center pointer-events-auto opacity-85`;
         actionIcon.textContent = '🔥';
         actionLabel.textContent = '발사';
       } else {
@@ -3644,6 +3852,7 @@
     window.onload = function () {
       loadBest();
       initBrawlJoystick();
+      initSnakeDpad();
       applyLayoutOrientation();
       selectChapter('ALL');
       selectMode('SNAKE');
